@@ -78,7 +78,9 @@ run "disabled_by_default_creates_nothing" {
       length(azurerm_role_definition.dspm_sql_managed_instance_backup_reader) == 0 &&
       length(azurerm_role_assignment.dspm_sql_managed_instance_backup_reader) == 0 &&
       length(azurerm_user_assigned_identity.dspm_sql_managed_instance_tde) == 0 &&
-      length(azurerm_role_assignment.dspm_sql_managed_instance_tde_key_vault) == 0
+      length(azurerm_role_assignment.dspm_sql_managed_instance_tde_key_vault) == 0 &&
+      length(azurerm_role_definition.dspm_sql_managed_instance_worker_identity_reader) == 0 &&
+      length(azurerm_role_assignment.dspm_sql_managed_instance_worker_identity_reader) == 0
     )
     error_message = "nothing for Azure SQL MI DSPM may be created while upwind_feature_dspm_azure_sql_managed_instance_enabled is false"
   }
@@ -110,6 +112,42 @@ run "outpost_roles_go_to_onboarding_service_principal" {
   }
 }
 
+# The executor makes the worker identity each scan instance's Entra admin, so it
+# reads that identity's client ID: read on that one identity, nothing wider.
+run "outpost_reads_the_worker_identity_only" {
+  command = plan
+  variables {
+    azure_application_client_id                            = "00000000-0000-0000-0000-0000000000c1"
+    azure_application_client_secret                        = "existing-app-secret-value"
+    azure_application_service_principal_object_id          = "00000000-0000-0000-0000-0000000000c2"
+    upwind_feature_dspm_azure_sql_managed_instance_enabled = true
+  }
+  # The identity's ID is only known after apply; pin it (and the IDs the worker's
+  # own role assignments read from it) to compare scopes.
+  override_resource {
+    target          = azurerm_user_assigned_identity.worker_user_assigned_identity
+    override_during = plan
+    values = {
+      id           = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/upwind-cs-rg-org_test/providers/Microsoft.ManagedIdentity/userAssignedIdentities/upwind-cs-vmss-identity-org_test"
+      principal_id = "00000000-0000-0000-0000-0000000000d1"
+      client_id    = "00000000-0000-0000-0000-0000000000d2"
+    }
+  }
+
+  assert {
+    condition     = azurerm_role_assignment.dspm_sql_managed_instance_worker_identity_reader[0].principal_id == "00000000-0000-0000-0000-0000000000c2"
+    error_message = "Outpost gives the onboarding service principal read on the worker identity"
+  }
+  assert {
+    condition     = azurerm_role_definition.dspm_sql_managed_instance_worker_identity_reader[0].permissions[0].actions == tolist(["Microsoft.ManagedIdentity/userAssignedIdentities/read"])
+    error_message = "the worker identity role only reads the identity"
+  }
+  assert {
+    condition     = azurerm_role_assignment.dspm_sql_managed_instance_worker_identity_reader[0].scope == "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/upwind-cs-rg-org_test/providers/Microsoft.ManagedIdentity/userAssignedIdentities/upwind-cs-vmss-identity-org_test"
+    error_message = "the worker identity read is scoped to that one identity, not its resource group or the subscription"
+  }
+}
+
 # WIF (the default for WIF-capable orgs): the onboarding principal is the Fetcher
 # app's service principal, which Upwind signs in as through azure-auth-service.
 run "outpost_wif_roles_go_to_fetcher_service_principal" {
@@ -120,8 +158,11 @@ run "outpost_wif_roles_go_to_fetcher_service_principal" {
   }
 
   assert {
-    condition     = azurerm_role_assignment.dspm_sql_managed_instance_scan_instance_operator[0].principal_id == "00000000-0000-0000-0000-0000000000f1"
-    error_message = "in WIF mode the DSPM roles go to the Fetcher app's service principal"
+    condition = alltrue([
+      azurerm_role_assignment.dspm_sql_managed_instance_scan_instance_operator[0].principal_id == "00000000-0000-0000-0000-0000000000f1",
+      azurerm_role_assignment.dspm_sql_managed_instance_worker_identity_reader[0].principal_id == "00000000-0000-0000-0000-0000000000f1",
+    ])
+    error_message = "in WIF mode the DSPM roles, worker identity read included, go to the Fetcher app's service principal"
   }
 }
 
@@ -271,6 +312,10 @@ run "saas_uses_snapshot_sp_without_private_endpoint_rights" {
     condition     = length(azurerm_role_definition.dspm_sql_managed_instance_network_join) == 0 && length(azurerm_role_assignment.dspm_sql_managed_instance_network_join) == 0
     error_message = "SaaS gets no subscription-wide join (its worker is in Upwind's tenant)"
   }
+  assert {
+    condition     = length(azurerm_role_definition.dspm_sql_managed_instance_worker_identity_reader) == 0 && length(azurerm_role_assignment.dspm_sql_managed_instance_worker_identity_reader) == 0
+    error_message = "SaaS reads no worker identity: its scan instance's Entra admin is the Snapshot app's service principal"
+  }
 }
 
 # A new orchestrator subscription may never have held a SQL resource: the executor registers the providers it creates
@@ -340,6 +385,8 @@ run "enabled_without_cloudscanner_creates_nothing_and_warns" {
       length(azurerm_role_assignment.dspm_sql_managed_instance_tde_key_vault) == 0 &&
       length(azurerm_role_assignment.dspm_sql_managed_instance_backup_reader) == 0 &&
       length(azurerm_role_assignment.dspm_sql_managed_instance_network_join) == 0 &&
+      length(azurerm_role_definition.dspm_sql_managed_instance_worker_identity_reader) == 0 &&
+      length(azurerm_role_assignment.dspm_sql_managed_instance_worker_identity_reader) == 0 &&
       length(time_sleep.dspm_sql_managed_instance_role_definition_wait) == 0
     )
     error_message = "Outpost without CloudScanner has no worker to scan the copies, so nothing is created"
@@ -371,7 +418,9 @@ run "dspm_opt_out_wins" {
       length(azurerm_user_assigned_identity.dspm_sql_managed_instance_tde) == 0 &&
       length(azurerm_role_assignment.dspm_sql_managed_instance_tde_key_vault) == 0 &&
       length(azurerm_role_assignment.dspm_sql_managed_instance_backup_reader) == 0 &&
-      length(azurerm_role_assignment.dspm_sql_managed_instance_network_join) == 0
+      length(azurerm_role_assignment.dspm_sql_managed_instance_network_join) == 0 &&
+      length(azurerm_role_definition.dspm_sql_managed_instance_worker_identity_reader) == 0 &&
+      length(azurerm_role_assignment.dspm_sql_managed_instance_worker_identity_reader) == 0
     )
     error_message = "with upwind_feature_dspm_enabled = false no SQL DSPM roles may be granted, whatever upwind_feature_dspm_azure_sql_managed_instance_enabled says"
   }
@@ -400,7 +449,9 @@ run "legacy_dspm_opt_out_wins" {
       length(azurerm_user_assigned_identity.dspm_sql_managed_instance_tde) == 0 &&
       length(azurerm_role_assignment.dspm_sql_managed_instance_tde_key_vault) == 0 &&
       length(azurerm_role_assignment.dspm_sql_managed_instance_backup_reader) == 0 &&
-      length(azurerm_role_assignment.dspm_sql_managed_instance_network_join) == 0
+      length(azurerm_role_assignment.dspm_sql_managed_instance_network_join) == 0 &&
+      length(azurerm_role_definition.dspm_sql_managed_instance_worker_identity_reader) == 0 &&
+      length(azurerm_role_assignment.dspm_sql_managed_instance_worker_identity_reader) == 0
     )
     error_message = "with the legacy disable_function_scanning = true no SQL DSPM roles may be granted, whatever upwind_feature_dspm_azure_sql_managed_instance_enabled says"
   }
@@ -606,6 +657,11 @@ run "role_definition_wait_tracks_every_definition" {
     override_during = plan
     values          = { role_definition_id = "11111111-0000-0000-0000-000000000004" }
   }
+  override_resource {
+    target          = azurerm_role_definition.dspm_sql_managed_instance_worker_identity_reader
+    override_during = plan
+    values          = { role_definition_id = "11111111-0000-0000-0000-000000000005" }
+  }
 
   assert {
     condition = jsondecode(time_sleep.dspm_sql_managed_instance_role_definition_wait[0].triggers.definitions) == [
@@ -613,8 +669,9 @@ run "role_definition_wait_tracks_every_definition" {
       "11111111-0000-0000-0000-000000000002",
       "11111111-0000-0000-0000-000000000003",
       "11111111-0000-0000-0000-000000000004",
+      "11111111-0000-0000-0000-000000000005",
     ]
-    error_message = "the definition wait must be triggered by every definition, the Outpost join role included, so adding one later waits again"
+    error_message = "the definition wait must be triggered by every definition, the Outpost-only roles included, so adding one later waits again"
   }
 }
 

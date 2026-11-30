@@ -10,7 +10,9 @@
 # This file provisions only what has to exist before the first scan:
 #   * orchestrator side (Account B): one resource group,
 #     upwind-cs-sqlmi-rg-<orgId>, for the scan instances and everything the
-#     executor creates around them, and the executor's custom roles on it;
+#     executor creates around them, and the executor's custom roles on it; in
+#     Outpost, also read on the CloudScanner worker identity, which the executor
+#     makes each scan instance's Entra admin;
 #   * only when dspm_sql_tde_key_vault_ids lists vaults (customer-managed
 #     TDE): the scan instances' user-assigned identity in that RG, and its key
 #     grant on each of them;
@@ -186,6 +188,12 @@ locals {
     "Microsoft.Sql/register/action",
     "Microsoft.Network/register/action",
   ]
+
+  # Outpost only: read the CloudScanner worker identity, for its client ID (see
+  # the role below).
+  dspm_sql_managed_instance_worker_identity_reader_actions = [
+    "Microsoft.ManagedIdentity/userAssignedIdentities/read",
+  ]
 }
 
 # Outpost without CloudScanner gets nothing (no worker to scan the copies). Warn
@@ -312,6 +320,27 @@ resource "azurerm_role_definition" "dspm_sql_managed_instance_resource_providers
   }
 }
 
+# Outpost only: read the CloudScanner worker identity. The executor makes it the
+# scan instance's Entra admin (Entra-only sign-in), so the worker signs in to the
+# copies with no SQL grant from the customer, and it reads the identity's client ID
+# by its fixed name to do so. Defined on the orchestrator subscription (a role
+# definition can't be scoped to a single resource) but assigned on that one
+# identity only, so it reads nothing else. Until now this read only worked through
+# the CSPM Reader role (var.azure_roles); granting it here keeps scan instance
+# creation working if that role is narrowed. SaaS needs none: its admin is the
+# Snapshot app's service principal.
+resource "azurerm_role_definition" "dspm_sql_managed_instance_worker_identity_reader" {
+  count       = local.dspm_sql_managed_instance_outpost ? 1 : 0
+  name        = "UpwindDSPMSQLMIWorkerIdentityReader-${local.resource_suffix}"
+  description = "Upwind DSPM: read the CloudScanner worker managed identity, to make it the Entra admin of the Azure SQL scan managed instance. Read only."
+  scope       = local.orchestrator_subscription_scope
+
+  permissions {
+    actions     = local.dspm_sql_managed_instance_worker_identity_reader_actions
+    not_actions = []
+  }
+}
+
 resource "time_sleep" "dspm_sql_managed_instance_role_definition_wait" {
   count = local.dspm_sql_managed_instance_enabled ? 1 : 0
   depends_on = [
@@ -319,16 +348,18 @@ resource "time_sleep" "dspm_sql_managed_instance_role_definition_wait" {
     azurerm_role_definition.dspm_sql_managed_instance_scan_network,
     azurerm_role_definition.dspm_sql_managed_instance_network_join,
     azurerm_role_definition.dspm_sql_managed_instance_resource_providers,
+    azurerm_role_definition.dspm_sql_managed_instance_worker_identity_reader,
   ]
   create_duration = var.azure_role_definition_wait_time
-  # Wait again whenever a definition is added or replaced (e.g. the join role
-  # when a deployment moves from SaaS to Outpost), not only on first create.
+  # Wait again whenever a definition is added or replaced (e.g. the Outpost-only
+  # roles when a deployment moves from SaaS to Outpost), not only on first create.
   triggers = {
     definitions = jsonencode(concat(
       azurerm_role_definition.dspm_sql_managed_instance_scan_instance_operator[*].role_definition_id,
       azurerm_role_definition.dspm_sql_managed_instance_scan_network[*].role_definition_id,
       azurerm_role_definition.dspm_sql_managed_instance_network_join[*].role_definition_id,
       azurerm_role_definition.dspm_sql_managed_instance_resource_providers[*].role_definition_id,
+      azurerm_role_definition.dspm_sql_managed_instance_worker_identity_reader[*].role_definition_id,
     ))
   }
 }
@@ -362,6 +393,14 @@ resource "azurerm_role_assignment" "dspm_sql_managed_instance_resource_providers
   role_definition_id = azurerm_role_definition.dspm_sql_managed_instance_resource_providers[0].role_definition_resource_id
   principal_id       = local.dspm_sql_managed_instance_principal_id
   scope              = local.orchestrator_subscription_scope
+  depends_on         = [time_sleep.dspm_sql_managed_instance_role_definition_wait[0]]
+}
+
+resource "azurerm_role_assignment" "dspm_sql_managed_instance_worker_identity_reader" {
+  count              = local.dspm_sql_managed_instance_outpost ? 1 : 0
+  role_definition_id = azurerm_role_definition.dspm_sql_managed_instance_worker_identity_reader[0].role_definition_resource_id
+  principal_id       = local.dspm_sql_managed_instance_principal_id
+  scope              = azurerm_user_assigned_identity.worker_user_assigned_identity[0].id
   depends_on         = [time_sleep.dspm_sql_managed_instance_role_definition_wait[0]]
 }
 
