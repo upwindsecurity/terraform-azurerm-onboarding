@@ -1,0 +1,67 @@
+---
+name: FedRAMP Sync Check
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'modules/tenant/**'
+      - 'modules/tenant-fedramp/**'
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  fedramp-sync:
+    name: fedramp-sync
+    runs-on: ubuntu-latest
+    if: ${{ !contains(github.event.pull_request.labels.*.name, 'no-fedramp-sync') }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Require a matching change in the FedRAMP fork
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          changed=$(git diff --name-only "$BASE_SHA"..."$HEAD_SHA")
+
+          commercial=$(echo "$changed" | grep '^modules/tenant/'         || true)
+          fedramp=$(echo "$changed"    | grep '^modules/tenant-fedramp/' || true)
+
+          # Only files the fork also has (now or before this PR) need porting.
+          # Commercial-only files, e.g. tests for commercial-only behaviour,
+          # have nothing to sync with.
+          shared=""
+          while IFS= read -r f; do
+            [ -n "$f" ] || continue
+            counterpart="modules/tenant-fedramp/${f#modules/tenant/}"
+            if [ -e "$counterpart" ] || git cat-file -e "$BASE_SHA:$counterpart" 2>/dev/null; then
+              shared+="$f"$'\n'
+            fi
+          done <<< "$commercial"
+
+          if [ -n "$shared" ] && [ -z "$fedramp" ]; then
+            echo "::error::tenant changed but tenant-fedramp did not."
+            echo ""
+            echo "modules/tenant-fedramp is a fork of modules/tenant."
+            echo "These changed files also exist in the fork:"
+            printf '%s' "$shared" | sed 's/^/  /'
+            echo ""
+            echo "Either:"
+            echo "  - port the change into the fork, or"
+            echo "  - if the fork must deliberately not follow (e.g. FedRAMP posture"
+            echo "    requirements), record why in modules/tenant-fedramp/DIVERGENCE.md."
+            echo ""
+            echo "As a last resort, add the 'no-fedramp-sync' label."
+            exit 1
+          fi
+
+          echo "ok: no unsynced change to tenant"

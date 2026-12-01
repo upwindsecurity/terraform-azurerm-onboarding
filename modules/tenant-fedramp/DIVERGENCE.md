@@ -1,0 +1,24 @@
+# Intentional divergence from tenant
+
+`tenant-fedramp` is a fork of `tenant`, and changes to the commercial module are normally ported here (the
+`fedramp-sync` check enforces this). The entries below are differences that are deliberate: do **not** port them in
+either direction.
+
+When a commercial change must not be ported, add an entry here in the same pull request. That satisfies the
+`fedramp-sync` check.
+
+## Upwind connection
+
+| | Commercial (`tenant`) | FedRAMP (this module) |
+| --- | --- | --- |
+| Inputs | `upwind_region`, `upwind_auth_endpoint`, `upwind_integration_endpoint` | `upwind = { domain }`, default `upwind.us` |
+| Token endpoint | `auth.[<region>.]upwind.io` | `oauth.<domain>` |
+| API | `integration.[<region>.]upwind.io` | `agent.<domain>` |
+| Console link in `upwind_next_step` | `console.upwind.io` | `console.<domain>` |
+
+**Why:** FedRAMP is a separate platform with its own domain and host names, and must never be pointed at the
+commercial one; a non-production FedRAMP environment (GovDev) is selected by domain, not by a region customers could
+see. The domain is validated to refuse `upwind.io`.
+
+**Scope:** the `upwind` variable in `variables.tf`, the endpoint locals in `auth.tf`, `upwind_next_step` in
+`outputs.tf`, and `tests/upwind_domain.tftest.hcl` (`tests/upwind_region.tftest.hcl` in commercial).
