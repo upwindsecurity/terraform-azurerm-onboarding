@@ -236,6 +236,19 @@ run "outpost_scan_network_builds_network_and_private_endpoint" {
     error_message = "Outpost Scan Network must let the executor build the scan network and its private endpoint and DNS"
   }
   assert {
+    condition = alltrue([
+      for a in [
+        "Microsoft.Network/privateEndpoints/privateDnsZoneGroups/write",
+        "Microsoft.Network/privateDnsZones/join/action",
+      ] : contains(azurerm_role_definition.dspm_sql_managed_instance_scan_network[0].permissions[0].actions, a)
+    ])
+    error_message = "Outpost Scan Network must let the executor put a DNS zone group on its private endpoint, which keeps the A record"
+  }
+  assert {
+    condition     = !contains(azurerm_role_definition.dspm_sql_managed_instance_scan_network[0].permissions[0].actions, "Microsoft.Network/privateDnsZones/A/write")
+    error_message = "Outpost Scan Network must not grant A record writes: the DNS zone group is the only record mechanism"
+  }
+  assert {
     condition     = azurerm_role_assignment.dspm_sql_managed_instance_scan_network[0].scope == azurerm_resource_group.dspm_sql_managed_instance[0].id && azurerm_role_assignment.dspm_sql_managed_instance_scan_instance_operator[0].scope == azurerm_resource_group.dspm_sql_managed_instance[0].id
     error_message = "both RG-scoped DSPM roles must be assigned on the single scan RG"
   }
