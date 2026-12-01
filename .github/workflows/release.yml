@@ -154,14 +154,3 @@ jobs:
         name: ${{ github.event_name == 'workflow_dispatch' && format('Release {0}', github.event.inputs.version) || '' }}
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-  publish-tenant-fedramp:
-    name: Publish tenant-fedramp
-    needs: release
-    if: needs.release.outputs.new_release_published == 'true'
-    permissions:
-      contents: read
-      id-token: write # to get the aws iam token
-    uses: ./.github/workflows/publish-tenant-fedramp.yml
-    with:
-      version: ${{ needs.release.outputs.new_release_version }}
