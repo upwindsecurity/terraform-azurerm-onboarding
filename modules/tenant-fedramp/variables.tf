@@ -47,20 +47,15 @@ variable "scanner_client_secret" {
 }
 
 variable "upwind" {
-  description = "Upwind platform connection settings. This module is FedRAMP-only, so there is no region selector: leave the default 'upwind.us', or set a non-production FedRAMP domain such as 'govdev.upwind.dev'."
+  description = "Upwind platform connection settings. This module is FedRAMP-only, so there is no region selector: leave the default 'upwind.us', or set 'govdev.upwind.dev' for FedRAMP Dev. No other domain is accepted."
   type = object({
     domain = optional(string, "upwind.us")
   })
   default = {}
 
   validation {
-    condition     = !endswith(trimspace(var.upwind.domain), "upwind.io")
-    error_message = "upwind.domain cannot be on 'upwind.io': that is the commercial platform, which is not reachable from inside the FedRAMP boundary. Use the commercial 'tenant' module for it."
-  }
-
-  validation {
-    condition     = trimspace(var.upwind.domain) != ""
-    error_message = "upwind.domain cannot be empty: it would produce unresolvable endpoints such as 'https://agent.'."
+    condition     = contains(["upwind.us", "govdev.upwind.dev"], trimspace(var.upwind.domain))
+    error_message = "upwind.domain must be 'upwind.us' (FedRAMP) or 'govdev.upwind.dev' (FedRAMP Dev), as a bare lowercase domain. For the commercial platform, use the commercial 'tenant' module."
   }
 }
 

@@ -18,7 +18,7 @@ When a commercial change must not be ported, add an entry here in the same pull 
 
 **Why:** FedRAMP is a separate platform with its own domain and host names, and must never be pointed at the
 commercial one; a non-production FedRAMP environment (GovDev) is selected by domain, not by a region customers could
-see. The domain is validated to refuse `upwind.io`.
+see. The domain must be one of the FedRAMP domains (`upwind.us`, `govdev.upwind.dev`).
 
 **Scope:** the `upwind` variable in `variables.tf`, the endpoint locals in `auth.tf`, `upwind_next_step` in
 `outputs.tf`, and `tests/upwind_domain.tftest.hcl` (`tests/upwind_region.tftest.hcl` in commercial).

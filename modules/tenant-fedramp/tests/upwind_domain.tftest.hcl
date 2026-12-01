@@ -105,6 +105,46 @@ run "rejects_commercial_domain" {
   expect_failures = [var.upwind]
 }
 
+run "rejects_uppercase_commercial_domain" {
+  command = plan
+  variables {
+    upwind = { domain = "UPWIND.IO" }
+  }
+  expect_failures = [var.upwind]
+}
+
+run "rejects_commercial_domain_trailing_dot" {
+  command = plan
+  variables {
+    upwind = { domain = "upwind.io." }
+  }
+  expect_failures = [var.upwind]
+}
+
+run "rejects_commercial_dev_domain" {
+  command = plan
+  variables {
+    upwind = { domain = "upwind.dev" }
+  }
+  expect_failures = [var.upwind]
+}
+
+run "rejects_url_instead_of_domain" {
+  command = plan
+  variables {
+    upwind = { domain = "https://upwind.us" }
+  }
+  expect_failures = [var.upwind]
+}
+
+run "rejects_uppercase_fedramp_domain" {
+  command = plan
+  variables {
+    upwind = { domain = "UPWIND.US" }
+  }
+  expect_failures = [var.upwind]
+}
+
 run "rejects_empty_domain" {
   command = plan
   variables {
