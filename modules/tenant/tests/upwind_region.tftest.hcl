@@ -261,20 +261,22 @@ run "commercial_console_url_unchanged" {
   }
 }
 
-run "rejects_unknown_azure_environment" {
-  command = plan
-  variables { azure_environment = "china" }
-  expect_failures = [var.azure_environment]
-}
-
-# The Key Vault private DNS zone follows the cloud azure_cloudscanner_location is
-# in unless azure_environment overrides it, and an override that contradicts the
-# location is refused. The zone exists only with CloudScanner on and the vault
-# private, so these runs turn both on.
-run "key_vault_zone_defaults_to_public" {
+# The Key Vault private DNS zone is built from the vault URI Azure returns, so it
+# follows the cloud the azurerm provider deploys to. The zone exists only with
+# CloudScanner on and the vault private, so these runs turn the vault private.
+run "key_vault_zone_from_public_vault_uri" {
   command = plan
   variables {
     key_vault_private_network = true
+  }
+
+  override_resource {
+    target          = azurerm_key_vault.orgwide_key_vault
+    override_during = plan
+    values = {
+      id        = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/upwind-cs-rg-org_test/providers/Microsoft.KeyVault/vaults/kv-test"
+      vault_uri = "https://kv-test.vault.azure.net/"
+    }
   }
 
   assert {
@@ -283,24 +285,20 @@ run "key_vault_zone_defaults_to_public" {
   }
 }
 
-run "key_vault_zone_follows_usgov_location" {
+run "key_vault_zone_from_usgovernment_vault_uri" {
   command = plan
   variables {
     key_vault_private_network   = true
     azure_cloudscanner_location = "usgovvirginia"
   }
 
-  assert {
-    condition     = azurerm_private_dns_zone.orgwide_keyvault_dns_zone[0].name == "privatelink.vaultcore.usgovcloudapi.net"
-    error_message = "unexpected Key Vault private DNS zone"
-  }
-}
-
-run "key_vault_zone_follows_dod_display_name" {
-  command = plan
-  variables {
-    key_vault_private_network   = true
-    azure_cloudscanner_location = "US DoD East"
+  override_resource {
+    target          = azurerm_key_vault.orgwide_key_vault
+    override_during = plan
+    values = {
+      id        = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/upwind-cs-rg-org_test/providers/Microsoft.KeyVault/vaults/kv-test"
+      vault_uri = "https://kv-test.vault.usgovcloudapi.net/"
+    }
   }
 
   assert {
@@ -309,42 +307,11 @@ run "key_vault_zone_follows_dod_display_name" {
   }
 }
 
-run "explicit_usgovernment_matching_location" {
+run "key_vault_zone_without_private_vault_is_not_built" {
   command = plan
-  variables {
-    key_vault_private_network   = true
-    azure_cloudscanner_location = "usgovarizona"
-    azure_environment           = "usgovernment"
-  }
 
   assert {
-    condition     = azurerm_private_dns_zone.orgwide_keyvault_dns_zone[0].name == "privatelink.vaultcore.usgovcloudapi.net"
-    error_message = "unexpected Key Vault private DNS zone"
+    condition     = length(azurerm_private_dns_zone.orgwide_keyvault_dns_zone) == 0
+    error_message = "the zone is only built for a private vault"
   }
-}
-
-run "rejects_usgovernment_with_public_location" {
-  command = plan
-  variables {
-    key_vault_private_network   = true
-    azure_cloudscanner_location = "eastus"
-    azure_environment           = "usgovernment"
-  }
-  expect_failures = [azurerm_private_dns_zone.orgwide_keyvault_dns_zone]
-}
-
-run "rejects_public_with_usgov_location" {
-  command = plan
-  variables {
-    key_vault_private_network   = true
-    azure_cloudscanner_location = "usgovtexas"
-    azure_environment           = "public"
-  }
-  expect_failures = [azurerm_private_dns_zone.orgwide_keyvault_dns_zone]
-}
-
-run "explicit_usgovernment_without_cloudscanner_is_not_checked" {
-  # No zone is built, so the location (left at its default) is not compared.
-  command = plan
-  variables { azure_environment = "usgovernment" }
 }

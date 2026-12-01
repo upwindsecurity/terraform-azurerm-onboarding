@@ -121,6 +121,14 @@ azurerm provider before applying, so Terraform deletes the resource group with e
 included. Azure holds a managed instance subnet for up to about 90 minutes after the last instance in it is removed,
 so the resource group delete may need a retry.
 
+## Azure Government
+
+Point the `azurerm` and `azuread` providers at Azure Government (`environment = "usgovernment"` on both, or
+`ARM_ENVIRONMENT=usgovernment`), and set `upwind_region = "fedramp"` to onboard to the Upwind FedRAMP platform on
+upwind.us. The module takes the cloud from the providers: the Key Vault private DNS zone is built from the vault URI
+Azure returns, so it is `privatelink.vaultcore.usgovcloudapi.net` in Azure Government and
+`privatelink.vaultcore.azure.net` in Azure public cloud. On a first deploy the zone name shows as known after apply.
+
 <!-- BEGIN_TF_DOCS -->
 
 ## Requirements
@@ -251,7 +259,6 @@ No modules.
 | <a name="input_azure_cloudscanner_location"></a> [azure\_cloudscanner\_location](#input\_azure\_cloudscanner\_location) | The region where the org-wide resource group will be deployed. Also the location of the Azure SQL MI DSPM resource group when it is first created (later changes are ignored for that group: its scan instances are created per scanned region regardless). | `string` | `"westus"` | no |
 | <a name="input_azure_custom_role_name_prefix"></a> [azure\_custom\_role\_name\_prefix](#input\_azure\_custom\_role\_name\_prefix) | The prefix used for the name of the Azure role definition. | `string` | `"upwindsecurity"` | no |
 | <a name="input_azure_custom_role_permissions"></a> [azure\_custom\_role\_permissions](#input\_azure\_custom\_role\_permissions) | List of custom permissions that should be granted to the service principal through a custom role. | `list(string)` | <pre>[<br/>  "Microsoft.Web/sites/config/list/Action"<br/>]</pre> | no |
-| <a name="input_azure_environment"></a> [azure\_environment](#input\_azure\_environment) | The Azure cloud the tenant lives in: 'public' (Azure commercial) or 'usgovernment' (Azure Government, including the DoD regions). Leave unset to follow azure\_cloudscanner\_location: a usgov* or usdod* region means 'usgovernment', anything else 'public'. Set it only to override that, and it must agree with azure\_cloudscanner\_location wherever the module deploys there. Set the azurerm and azuread providers to the same cloud (environment = "usgovernment" on both); this module only uses it for the cloud-specific names it builds itself, such as the Key Vault private DNS zone. | `string` | `null` | no |
 | <a name="input_azure_management_group_ids"></a> [azure\_management\_group\_ids](#input\_azure\_management\_group\_ids) | List of management group names (not full resource IDs) to grant read access to. For example, use 'upwindsecurity-sandbox' instead of '/providers/Microsoft.Management/managementGroups/upwindsecurity-sandbox'. Can be combined with subscription include/exclude filters to further refine the scope. | `list(string)` | `[]` | no |
 | <a name="input_azure_orchestrator_subscription_id"></a> [azure\_orchestrator\_subscription\_id](#input\_azure\_orchestrator\_subscription\_id) | The subscription ID where the Upwind components will be deployed. The module will assume deployment permissions in this subscription via a custom role definition. | `string` | n/a | yes |
 | <a name="input_azure_role_definition_wait_time"></a> [azure\_role\_definition\_wait\_time](#input\_azure\_role\_definition\_wait\_time) | The duration of time to wait after Azure role definitions are created to ensure full propagation and prevent timing issues in dependent resources. | `string` | `"10s"` | no |

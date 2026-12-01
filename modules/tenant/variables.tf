@@ -69,17 +69,6 @@ variable "upwind_region" {
   }
 }
 
-variable "azure_environment" {
-  description = "The Azure cloud the tenant lives in: 'public' (Azure commercial) or 'usgovernment' (Azure Government, including the DoD regions). Leave unset to follow azure_cloudscanner_location: a usgov* or usdod* region means 'usgovernment', anything else 'public'. Set it only to override that, and it must agree with azure_cloudscanner_location wherever the module deploys there. Set the azurerm and azuread providers to the same cloud (environment = \"usgovernment\" on both); this module only uses it for the cloud-specific names it builds itself, such as the Key Vault private DNS zone."
-  type        = string
-  default     = null
-
-  validation {
-    condition     = var.azure_environment == null || contains(["public", "usgovernment"], coalesce(var.azure_environment, "public"))
-    error_message = "azure_environment must be 'public' or 'usgovernment'."
-  }
-}
-
 # endregion upwind
 
 # region azure

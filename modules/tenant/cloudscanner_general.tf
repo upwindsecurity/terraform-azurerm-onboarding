@@ -7,16 +7,6 @@ locals {
   # Remove sensitive marking if present (e.g., from Key Vault data source), otherwise use value as-is
   # This handles both plaintext and sensitive-marked values gracefully
   cloudscanner_enabled = try(nonsensitive(local.cloudscanner_enabled_sensitive), local.cloudscanner_enabled_sensitive)
-
-  # Azure Government regions are usgov* (usgovvirginia, usgovarizona, usgovtexas)
-  # and, for DoD, usdod* (usdodeast, usdodcentral). Display names ("US Gov
-  # Virginia") are accepted too. DoD shares Azure Government's endpoints, so both
-  # map to usgovernment.
-  azure_location_is_usgovernment = can(regex("^us(gov|dod)", lower(replace(var.azure_cloudscanner_location, " ", ""))))
-
-  # The cloud the tenant lives in: azure_environment when set, else the one
-  # azure_cloudscanner_location is in.
-  azure_environment = coalesce(var.azure_environment, local.azure_location_is_usgovernment ? "usgovernment" : "public")
 }
 
 resource "azurerm_resource_group" "orgwide_resource_group" {

@@ -4,6 +4,16 @@ locals {
   # Not using the resource suffix here, we've a better chance of global uniqueness with this approach.
   # Max length is 24, prefix 3 + suffix 10 + hash 11
   key_vault_name = "kv-${substr(sha1(var.upwind_organization_id), 0, 11)}${var.resource_suffix}"
+
+  # The vault's private-link DNS zone, taken from the vault URI Azure returned, so it is the zone of
+  # the cloud the azurerm provider deployed to: https://<name>.vault.azure.net/ gives
+  # privatelink.vaultcore.azure.net, https://<name>.vault.usgovcloudapi.net/ gives
+  # privatelink.vaultcore.usgovcloudapi.net. Known after apply on a first deploy, while the vault
+  # does not exist yet.
+  keyvault_private_dns_zone_name = local.cloudscanner_enabled ? replace(
+    regex("^https://[^.]+(\\.vault\\.[^/]+)", azurerm_key_vault.orgwide_key_vault[0].vault_uri)[0],
+    ".vault.", "privatelink.vaultcore."
+  ) : null
 }
 
 # Create Azure Key Vault for organization-wide secrets
@@ -49,17 +59,8 @@ resource "azurerm_key_vault" "orgwide_key_vault" {
 # Create private DNS zone for Key Vault, dns links will be added per cloudscanner deployment
 resource "azurerm_private_dns_zone" "orgwide_keyvault_dns_zone" {
   count               = local.cloudscanner_enabled && (var.key_vault_deny_traffic || var.key_vault_private_network) ? 1 : 0
-  name                = local.azure_environment == "usgovernment" ? "privatelink.vaultcore.usgovcloudapi.net" : "privatelink.vaultcore.azure.net"
+  name                = local.keyvault_private_dns_zone_name
   resource_group_name = azurerm_resource_group.orgwide_resource_group[0].name
-
-  lifecycle {
-    # The zone is created in azure_cloudscanner_location's cloud, so an explicit
-    # azure_environment that names the other cloud would build the wrong zone name.
-    precondition {
-      condition     = var.azure_environment == null || (var.azure_environment == "usgovernment") == local.azure_location_is_usgovernment
-      error_message = "azure_environment = \"${coalesce(var.azure_environment, "public")}\" does not match azure_cloudscanner_location = \"${var.azure_cloudscanner_location}\", which is in Azure ${local.azure_location_is_usgovernment ? "Government" : "public cloud"}. Leave azure_environment unset to follow the location, or fix whichever is wrong."
-    }
-  }
 }
 
 resource "azurerm_role_assignment" "kv_admin" {
