@@ -1,0 +1,67 @@
+---
+name: FedRAMP Sync Check
+
+on:
+  pull_request:
+    # labeled/unlabeled so adding or removing no-fedramp-sync re-runs the check
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+    branches:
+      - main
+    paths:
+      - 'modules/tenant/**'
+      - 'modules/tenant-fedramp/**'
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  fedramp-sync:
+    name: fedramp-sync
+    runs-on: ubuntu-latest
+    if: ${{ !contains(github.event.pull_request.labels.*.name, 'no-fedramp-sync') }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Require a matching change in the FedRAMP fork
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          changed=$(git diff --name-only "$BASE_SHA"..."$HEAD_SHA")
+          divergence=modules/tenant-fedramp/DIVERGENCE.md
+
+          # Each changed tenant file the fork also has (now or before this PR)
+          # needs its own counterpart changed. Commercial-only files, e.g. tests
+          # for commercial-only behaviour, have nothing to sync with.
+          missing=""
+          while IFS= read -r f; do
+            [ -n "$f" ] || continue
+            counterpart="modules/tenant-fedramp/${f#modules/tenant/}"
+            if [ -e "$counterpart" ] || git cat-file -e "$BASE_SHA:$counterpart" 2>/dev/null; then
+              grep -qxF "$counterpart" <<< "$changed" || missing+="$f -> $counterpart"$'\n'
+            fi
+          done < <(grep '^modules/tenant/' <<< "$changed" || true)
+
+          if [ -n "$missing" ] && ! grep -qxF "$divergence" <<< "$changed"; then
+            echo "::error::tenant changed but the matching tenant-fedramp files did not."
+            echo ""
+            echo "modules/tenant-fedramp is a fork of modules/tenant."
+            echo "These changed files have a counterpart in the fork that this PR does not change:"
+            printf '%s' "$missing" | sed 's/^/  /'
+            echo ""
+            echo "Either:"
+            echo "  - port the change into each counterpart, or"
+            echo "  - if the fork must deliberately not follow (e.g. FedRAMP posture"
+            echo "    requirements), record why in $divergence."
+            echo ""
+            echo "As a last resort, add the 'no-fedramp-sync' label."
+            exit 1
+          fi
+
+          echo "ok: every changed tenant file is synced or recorded in DIVERGENCE.md"
