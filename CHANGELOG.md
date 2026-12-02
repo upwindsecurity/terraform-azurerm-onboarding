@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.26.0](https://github.com/upwindsecurity/terraform-azurerm-onboarding/compare/v1.25.1...v1.26.0) (2026-12-02)
+
+### Features
+
+* **UP-13042:** add the tenant-fedramp module ([#137](https://github.com/upwindsecurity/terraform-azurerm-onboarding/issues/137)) ([069eb99](https://github.com/upwindsecurity/terraform-azurerm-onboarding/commit/069eb992131109c7569a0b4278ad308be443616e))
+
 ## [1.3.0](https://github.com/upwindsecurity/terraform-azurerm-onboarding/compare/v1.2.0...v1.3.0) (2025-08-22)
 
 ### Features
