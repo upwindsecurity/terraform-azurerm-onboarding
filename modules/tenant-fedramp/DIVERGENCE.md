@@ -22,3 +22,14 @@ see. The domain must be one of the FedRAMP domains (`upwind.us`, `govdev.upwind.
 
 **Scope:** the `upwind` variable in `variables.tf`, the endpoint locals in `auth.tf`, `upwind_next_step` in
 `outputs.tf`, and `tests/upwind_domain.tftest.hcl` (`tests/upwind_region.tftest.hcl` in commercial).
+
+## Default Azure region
+
+| | Commercial (`tenant`) | FedRAMP (this module) |
+| --- | --- | --- |
+| `azure_cloudscanner_location` default | `westus` | `usgovvirginia` |
+
+**Why:** FedRAMP tenants are onboarded in Azure Government, which has no `westus`; with the commercial default the
+first resource group create fails.
+
+**Scope:** the `azure_cloudscanner_location` variable in `variables.tf`, and `tests/location.tftest.hcl`.

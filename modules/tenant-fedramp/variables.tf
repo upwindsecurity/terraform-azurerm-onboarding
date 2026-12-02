@@ -193,9 +193,9 @@ variable "azure_orchestrator_subscription_id" {
 # This will not have any effect on cloud scanners deployed to different regions.
 # We can still deploy resources to westeurope even though we have the org-wide resource group in eastus.
 variable "azure_cloudscanner_location" {
-  description = "The region where the org-wide resource group will be deployed. Also the location of the Azure SQL MI DSPM resource group when it is first created (later changes are ignored for that group: its scan instances are created per scanned region regardless)."
+  description = "The Azure Government region where the org-wide resource group will be deployed. Also the location of the Azure SQL MI DSPM resource group when it is first created (later changes are ignored for that group: its scan instances are created per scanned region regardless)."
   type        = string
-  default     = "westus"
+  default     = "usgovvirginia"
 }
 
 variable "disable_function_scanning" {
