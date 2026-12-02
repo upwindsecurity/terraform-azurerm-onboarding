@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.28.0](https://github.com/upwindsecurity/terraform-azurerm-onboarding/compare/v1.27.0...v1.28.0) (2026-12-02)
+
+### Features
+
+* **UP-16505:** port the SQL MI resource provider registration to tenant-fedramp ([#142](https://github.com/upwindsecurity/terraform-azurerm-onboarding/issues/142)) ([5b71cc9](https://github.com/upwindsecurity/terraform-azurerm-onboarding/commit/5b71cc94d8adaa2916f6209c49f94aefca9f79f5))
+
 ## [1.3.0](https://github.com/upwindsecurity/terraform-azurerm-onboarding/compare/v1.2.0...v1.3.0) (2025-08-22)
 
 ### Features
