@@ -37,9 +37,11 @@ the orchestrator subscription, scans the copy with the CloudScanner worker, and 
 
 ## Resource providers
 
-Upwind's principal can't register resource providers, so the provider block registers `Microsoft.Sql`,
-`Microsoft.Network` and `Microsoft.ManagedIdentity` in the orchestrator subscription. The account running Terraform
-needs the right to register them (Contributor or Owner on the subscription covers it).
+The provider block registers `Microsoft.Sql`, `Microsoft.Network` and `Microsoft.ManagedIdentity` in the orchestrator
+subscription, so the TDE identity can be created at apply and the first scan doesn't wait for registration. The
+account running Terraform needs the right to register them (Contributor or Owner on the subscription covers it).
+Upwind's principal can also register `Microsoft.Sql` and `Microsoft.Network` itself (role `UpwindDSPMSQLMIResourceProviders`), so a subscription
+where they were left unregistered still works from the first scan.
 
 ## Turning it off
 

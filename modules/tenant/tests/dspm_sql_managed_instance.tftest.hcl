@@ -73,6 +73,8 @@ run "disabled_by_default_creates_nothing" {
       length(azurerm_role_definition.dspm_sql_managed_instance_scan_instance_operator) == 0 &&
       length(azurerm_role_definition.dspm_sql_managed_instance_scan_network) == 0 &&
       length(azurerm_role_definition.dspm_sql_managed_instance_network_join) == 0 &&
+      length(azurerm_role_definition.dspm_sql_managed_instance_resource_providers) == 0 &&
+      length(azurerm_role_assignment.dspm_sql_managed_instance_resource_providers) == 0 &&
       length(azurerm_role_definition.dspm_sql_managed_instance_backup_reader) == 0 &&
       length(azurerm_role_assignment.dspm_sql_managed_instance_backup_reader) == 0 &&
       length(azurerm_user_assigned_identity.dspm_sql_managed_instance_tde) == 0 &&
@@ -98,6 +100,7 @@ run "outpost_roles_go_to_onboarding_service_principal" {
       azurerm_role_assignment.dspm_sql_managed_instance_scan_instance_operator[0].principal_id == "00000000-0000-0000-0000-0000000000c2",
       azurerm_role_assignment.dspm_sql_managed_instance_scan_network[0].principal_id == "00000000-0000-0000-0000-0000000000c2",
       azurerm_role_assignment.dspm_sql_managed_instance_network_join[0].principal_id == "00000000-0000-0000-0000-0000000000c2",
+      azurerm_role_assignment.dspm_sql_managed_instance_resource_providers[0].principal_id == "00000000-0000-0000-0000-0000000000c2",
     ])
     error_message = "Outpost assigns the DSPM roles to the onboarding service principal"
   }
@@ -242,6 +245,7 @@ run "saas_uses_snapshot_sp_without_private_endpoint_rights" {
     condition = alltrue([
       azurerm_role_assignment.dspm_sql_managed_instance_scan_instance_operator[0].principal_id == "00000000-0000-0000-0000-00000000000a",
       azurerm_role_assignment.dspm_sql_managed_instance_scan_network[0].principal_id == "00000000-0000-0000-0000-00000000000a",
+      azurerm_role_assignment.dspm_sql_managed_instance_resource_providers[0].principal_id == "00000000-0000-0000-0000-00000000000a",
     ])
     error_message = "SaaS assigns the DSPM roles to the Snapshot app's service principal"
   }
@@ -269,6 +273,47 @@ run "saas_uses_snapshot_sp_without_private_endpoint_rights" {
   }
 }
 
+# A new orchestrator subscription may never have held a SQL resource: the executor registers the providers it creates
+# under, on that subscription only, and the role can do nothing else.
+run "resource_providers_role_registers_only_on_the_orchestrator_subscription" {
+  command = plan
+  variables {
+    upwind_feature_dspm_azure_sql_managed_instance_enabled = true
+  }
+
+  assert {
+    condition = toset(azurerm_role_definition.dspm_sql_managed_instance_resource_providers[0].permissions[0].actions) == toset([
+      "Microsoft.Resources/subscriptions/providers/read",
+      "Microsoft.Sql/register/action",
+      "Microsoft.Network/register/action",
+    ])
+    error_message = "the resource providers role registers Microsoft.Sql and Microsoft.Network and reads their state, nothing more"
+  }
+  assert {
+    condition = alltrue([
+      azurerm_role_definition.dspm_sql_managed_instance_resource_providers[0].scope == "/subscriptions/00000000-0000-0000-0000-000000000000",
+      azurerm_role_assignment.dspm_sql_managed_instance_resource_providers[0].scope == "/subscriptions/00000000-0000-0000-0000-000000000000",
+    ])
+    error_message = "registration is a subscription-level action, granted on the orchestrator subscription only"
+  }
+}
+
+# SaaS creates the scan instance and its network in the customer's orchestrator subscription too.
+run "saas_gets_the_resource_providers_role" {
+  command = plan
+  variables {
+    saas_enabled                                           = true
+    snapshot_app_service_principal_object_id               = "00000000-0000-0000-0000-00000000000a"
+    fetcher_app_service_principal_object_id                = "00000000-0000-0000-0000-00000000000b"
+    upwind_feature_dspm_azure_sql_managed_instance_enabled = true
+  }
+
+  assert {
+    condition     = azurerm_role_assignment.dspm_sql_managed_instance_resource_providers[0].scope == "/subscriptions/00000000-0000-0000-0000-000000000000"
+    error_message = "SaaS registers the providers on the orchestrator subscription as well"
+  }
+}
+
 run "enabled_without_cloudscanner_creates_nothing_and_warns" {
   command = plan
   variables {
@@ -286,6 +331,8 @@ run "enabled_without_cloudscanner_creates_nothing_and_warns" {
       length(azurerm_role_definition.dspm_sql_managed_instance_scan_instance_operator) == 0 &&
       length(azurerm_role_definition.dspm_sql_managed_instance_scan_network) == 0 &&
       length(azurerm_role_definition.dspm_sql_managed_instance_network_join) == 0 &&
+      length(azurerm_role_definition.dspm_sql_managed_instance_resource_providers) == 0 &&
+      length(azurerm_role_assignment.dspm_sql_managed_instance_resource_providers) == 0 &&
       length(azurerm_role_assignment.dspm_sql_managed_instance_scan_instance_operator) == 0 &&
       length(azurerm_role_assignment.dspm_sql_managed_instance_scan_network) == 0 &&
       length(azurerm_role_definition.dspm_sql_managed_instance_backup_reader) == 0 &&
@@ -316,6 +363,8 @@ run "dspm_opt_out_wins" {
       length(azurerm_role_definition.dspm_sql_managed_instance_scan_instance_operator) == 0 &&
       length(azurerm_role_definition.dspm_sql_managed_instance_scan_network) == 0 &&
       length(azurerm_role_definition.dspm_sql_managed_instance_network_join) == 0 &&
+      length(azurerm_role_definition.dspm_sql_managed_instance_resource_providers) == 0 &&
+      length(azurerm_role_assignment.dspm_sql_managed_instance_resource_providers) == 0 &&
       length(azurerm_role_assignment.dspm_sql_managed_instance_scan_instance_operator) == 0 &&
       length(azurerm_role_assignment.dspm_sql_managed_instance_scan_network) == 0 &&
       length(azurerm_role_definition.dspm_sql_managed_instance_backup_reader) == 0 &&
@@ -343,6 +392,8 @@ run "legacy_dspm_opt_out_wins" {
       length(azurerm_role_definition.dspm_sql_managed_instance_scan_instance_operator) == 0 &&
       length(azurerm_role_definition.dspm_sql_managed_instance_scan_network) == 0 &&
       length(azurerm_role_definition.dspm_sql_managed_instance_network_join) == 0 &&
+      length(azurerm_role_definition.dspm_sql_managed_instance_resource_providers) == 0 &&
+      length(azurerm_role_assignment.dspm_sql_managed_instance_resource_providers) == 0 &&
       length(azurerm_role_assignment.dspm_sql_managed_instance_scan_instance_operator) == 0 &&
       length(azurerm_role_assignment.dspm_sql_managed_instance_scan_network) == 0 &&
       length(azurerm_role_definition.dspm_sql_managed_instance_backup_reader) == 0 &&
@@ -550,12 +601,18 @@ run "role_definition_wait_tracks_every_definition" {
     override_during = plan
     values          = { role_definition_id = "11111111-0000-0000-0000-000000000003" }
   }
+  override_resource {
+    target          = azurerm_role_definition.dspm_sql_managed_instance_resource_providers
+    override_during = plan
+    values          = { role_definition_id = "11111111-0000-0000-0000-000000000004" }
+  }
 
   assert {
     condition = jsondecode(time_sleep.dspm_sql_managed_instance_role_definition_wait[0].triggers.definitions) == [
       "11111111-0000-0000-0000-000000000001",
       "11111111-0000-0000-0000-000000000002",
       "11111111-0000-0000-0000-000000000003",
+      "11111111-0000-0000-0000-000000000004",
     ]
     error_message = "the definition wait must be triggered by every definition, the Outpost join role included, so adding one later waits again"
   }

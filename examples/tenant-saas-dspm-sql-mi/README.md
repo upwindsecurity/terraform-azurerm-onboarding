@@ -26,9 +26,10 @@ The private endpoint the worker uses lives in Upwind's subscription, not yours.
 
 ## Resource providers
 
-The Snapshot app can't register resource providers, so the provider block registers `Microsoft.Sql`,
-`Microsoft.Network` and `Microsoft.ManagedIdentity` in the orchestrator subscription, as well as `Microsoft.Compute`
-(see examples/tenant-saas). The account running Terraform needs the right to register them.
+The provider block registers `Microsoft.Sql`, `Microsoft.Network` and `Microsoft.ManagedIdentity` in the orchestrator
+subscription, as well as `Microsoft.Compute` (see examples/tenant-saas), so the TDE identity can be created at apply
+and the first scan doesn't wait for registration. The account running Terraform needs the right to register them.
+The Snapshot app can also register `Microsoft.Sql` and `Microsoft.Network` itself (role `UpwindDSPMSQLMIResourceProviders`).
 
 ## Configuration
 
