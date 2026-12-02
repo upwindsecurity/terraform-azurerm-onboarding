@@ -178,6 +178,14 @@ locals {
     "Microsoft.Network/virtualNetworks/subnets/join/action",
     "Microsoft.Network/virtualNetworks/join/action",
   ]
+
+  # Both modes: an ARM PUT registers nothing, so the executor registers the providers it creates under (else the first
+  # create fails with MissingSubscriptionRegistration). Registering switches a provider on and grants nothing.
+  dspm_sql_managed_instance_resource_provider_actions = [
+    "Microsoft.Resources/subscriptions/providers/read",
+    "Microsoft.Sql/register/action",
+    "Microsoft.Network/register/action",
+  ]
 }
 
 # Outpost without CloudScanner gets nothing (no worker to scan the copies). Warn
@@ -290,12 +298,27 @@ resource "azurerm_role_definition" "dspm_sql_managed_instance_network_join" {
   }
 }
 
+# Subscription scope, as registration is subscription-level. Not in the Outpost join role, so that stays join only
+# and SaaS gets the same grant.
+resource "azurerm_role_definition" "dspm_sql_managed_instance_resource_providers" {
+  count       = local.dspm_sql_managed_instance_enabled ? 1 : 0
+  name        = "UpwindDSPMSQLMIResourceProviders-${local.resource_suffix}"
+  description = "Upwind DSPM: register the Microsoft.Sql and Microsoft.Network resource providers on the orchestrator subscription before the first Azure SQL scan instance is created. Register only."
+  scope       = local.orchestrator_subscription_scope
+
+  permissions {
+    actions     = local.dspm_sql_managed_instance_resource_provider_actions
+    not_actions = []
+  }
+}
+
 resource "time_sleep" "dspm_sql_managed_instance_role_definition_wait" {
   count = local.dspm_sql_managed_instance_enabled ? 1 : 0
   depends_on = [
     azurerm_role_definition.dspm_sql_managed_instance_scan_instance_operator,
     azurerm_role_definition.dspm_sql_managed_instance_scan_network,
     azurerm_role_definition.dspm_sql_managed_instance_network_join,
+    azurerm_role_definition.dspm_sql_managed_instance_resource_providers,
   ]
   create_duration = var.azure_role_definition_wait_time
   # Wait again whenever a definition is added or replaced (e.g. the join role
@@ -305,6 +328,7 @@ resource "time_sleep" "dspm_sql_managed_instance_role_definition_wait" {
       azurerm_role_definition.dspm_sql_managed_instance_scan_instance_operator[*].role_definition_id,
       azurerm_role_definition.dspm_sql_managed_instance_scan_network[*].role_definition_id,
       azurerm_role_definition.dspm_sql_managed_instance_network_join[*].role_definition_id,
+      azurerm_role_definition.dspm_sql_managed_instance_resource_providers[*].role_definition_id,
     ))
   }
 }
@@ -328,6 +352,14 @@ resource "azurerm_role_assignment" "dspm_sql_managed_instance_scan_network" {
 resource "azurerm_role_assignment" "dspm_sql_managed_instance_network_join" {
   count              = local.dspm_sql_managed_instance_outpost ? 1 : 0
   role_definition_id = azurerm_role_definition.dspm_sql_managed_instance_network_join[0].role_definition_resource_id
+  principal_id       = local.dspm_sql_managed_instance_principal_id
+  scope              = local.orchestrator_subscription_scope
+  depends_on         = [time_sleep.dspm_sql_managed_instance_role_definition_wait[0]]
+}
+
+resource "azurerm_role_assignment" "dspm_sql_managed_instance_resource_providers" {
+  count              = local.dspm_sql_managed_instance_enabled ? 1 : 0
+  role_definition_id = azurerm_role_definition.dspm_sql_managed_instance_resource_providers[0].role_definition_resource_id
   principal_id       = local.dspm_sql_managed_instance_principal_id
   scope              = local.orchestrator_subscription_scope
   depends_on         = [time_sleep.dspm_sql_managed_instance_role_definition_wait[0]]
