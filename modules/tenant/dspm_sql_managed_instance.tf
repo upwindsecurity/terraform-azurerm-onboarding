@@ -94,13 +94,12 @@ locals {
     "Microsoft.Sql/managedInstances/administrators/write",
     "Microsoft.Sql/managedInstances/azureADOnlyAuthentications/read",
     "Microsoft.Sql/managedInstances/azureADOnlyAuthentications/write",
-    # Customer-managed TDE: before restoring, check the scan instance can use
-    # each of the source's keys.
+    # Customer-managed TDE: check the scan instance can use a source's key.
     "Microsoft.Sql/managedInstances/validateAzureKeyVaultEncryptionKey/action",
-    # Customer-managed TDE: register a source's key on the scan instance if
-    # the restore turns out to need it linked there. Not yet shown either way:
-    # the lab restore that worked without registering used a key the scan
-    # instance had used before.
+    # Customer-managed TDE: before restoring, the executor registers on the
+    # scan instance each of the source's Azure Key Vault keys it doesn't have
+    # yet, the keys the source was rotated from too, since a restore to a point
+    # after a rotation still needs the old key.
     "Microsoft.Sql/managedInstances/keys/read",
     "Microsoft.Sql/managedInstances/keys/write",
     # Manual approval of the executor's own private endpoint.
@@ -109,6 +108,13 @@ locals {
     # Long-running operation status. managedDatabaseAzureAsyncOperation/read is
     # checked by ARM but is not a published operation, so only the wildcard works.
     "Microsoft.Sql/locations/*/read",
+    # The scan instance's storage in use (the storage_space_used_mb metric):
+    # ARM reports only its reserved size, and the executor reports the free
+    # space so a database too big for it isn't restored.
+    "Microsoft.Insights/metrics/read",
+    # Why Azure failed a restore: it removes the copy, so the reason is only in
+    # the activity log, read for this RG.
+    "Microsoft.Insights/eventtypes/values/read",
   ]
 
   # Only when TDE key vaults are listed (the TDE key identity below exists):
@@ -446,10 +452,15 @@ locals {
     # Detect a customer-managed TDE key, and which one, before restoring.
     "Microsoft.Sql/managedInstances/encryptionProtector/read",
     # List the keys registered on the source (the current protector and the
-    # keys it was rotated from), so the executor can check the ones a restore
-    # may need: a restore to a point after a key rotation still needs the old
-    # key (tested). Exposes key URIs only, never key material.
+    # keys it was rotated from), so the executor can register the ones a
+    # restore may need on the scan instance: a restore to a point after a key
+    # rotation still needs the old key (tested). Exposes key URIs only, never
+    # key material.
     "Microsoft.Sql/managedInstances/keys/read",
+    # The source instance's storage in use (storage_space_used_mb), the worst
+    # case for each database's size, which ARM doesn't report. Platform metrics
+    # only: no data, no logs.
+    "Microsoft.Insights/metrics/read",
   ]
 }
 
