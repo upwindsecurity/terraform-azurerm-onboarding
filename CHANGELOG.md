@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.27.0](https://github.com/upwindsecurity/terraform-azurerm-onboarding/compare/v1.26.0...v1.27.0) (2026-12-02)
+
+### Features
+
+* **UP-16505:** let the SQL MI DSPM executor register Microsoft.Sql and Microsoft.Network on the orchestrator subscription ([#138](https://github.com/upwindsecurity/terraform-azurerm-onboarding/issues/138)) ([627bf34](https://github.com/upwindsecurity/terraform-azurerm-onboarding/commit/627bf34d718d82a14f6a3a1412aa6196a1405751))
+
 ## [1.3.0](https://github.com/upwindsecurity/terraform-azurerm-onboarding/compare/v1.2.0...v1.3.0) (2025-08-22)
 
 ### Features
