@@ -1,4 +1,4 @@
-# enable_cloudscanner_deployment_role = false is for customers who deploy the
+# cloudscanner_deployment_role_enabled = false is for customers who deploy the
 # scanners themselves: the onboarding service principal loses the deployer role
 # and gets a narrow scaling role instead, and nothing else changes.
 
@@ -82,7 +82,7 @@ run "default_keeps_the_deployer_role" {
 run "disabled_drops_the_deployer_role_only" {
   command = plan
   variables {
-    enable_cloudscanner_deployment_role = false
+    cloudscanner_deployment_role_enabled = false
   }
 
   assert {
@@ -112,7 +112,7 @@ run "disabled_drops_the_deployer_role_only" {
 run "disabled_gives_the_service_principal_the_scaling_role" {
   command = plan
   variables {
-    enable_cloudscanner_deployment_role = false
+    cloudscanner_deployment_role_enabled = false
   }
 
   assert {
@@ -146,9 +146,9 @@ run "disabled_gives_the_service_principal_the_scaling_role" {
 run "no_cloudscanner_creates_neither" {
   command = plan
   variables {
-    scanner_client_id                   = ""
-    scanner_client_secret               = ""
-    enable_cloudscanner_deployment_role = false
+    scanner_client_id                    = ""
+    scanner_client_secret                = ""
+    cloudscanner_deployment_role_enabled = false
   }
 
   assert {
@@ -165,7 +165,7 @@ run "no_cloudscanner_creates_neither" {
 run "sql_mi_dspm_roles_do_not_depend_on_the_deployer_role" {
   command = plan
   variables {
-    enable_cloudscanner_deployment_role                    = false
+    cloudscanner_deployment_role_enabled                   = false
     upwind_feature_dspm_azure_sql_managed_instance_enabled = true
   }
 

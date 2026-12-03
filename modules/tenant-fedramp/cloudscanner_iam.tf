@@ -6,8 +6,8 @@ locals {
   # The deployer role lets Upwind create and remove scanners in the orchestrator
   # subscription. Without it the customer deploys each scanner themselves, and
   # the service principal gets only what scaling needs (see below).
-  deployment_role_enabled = local.cloudscanner_enabled && var.enable_cloudscanner_deployment_role
-  scaling_role_enabled    = local.cloudscanner_enabled && !var.enable_cloudscanner_deployment_role
+  deployment_role_enabled = local.cloudscanner_enabled && var.cloudscanner_deployment_role_enabled
+  scaling_role_enabled    = local.cloudscanner_enabled && !var.cloudscanner_deployment_role_enabled
 
   # DSPM (data-plane blob read) is enabled only when the customer opts in via
   # upwind_feature_dspm_enabled AND has not set the legacy disable_function_scanning
