@@ -4,6 +4,13 @@ locals {
   # Not using the resource suffix here, we've a better chance of global uniqueness with this approach.
   # Max length is 24, prefix 3 + suffix 10 + hash 11
   key_vault_name = "kv-${substr(sha1(var.upwind_organization_id), 0, 11)}${var.resource_suffix}"
+
+  # Terraform can't read the provider's cloud, so take it from the region: Azure Government regions are usgov*/usdod*.
+  # Spaces are dropped because azurerm also accepts display names such as "US Gov Virginia".
+  is_azure_government = can(regex("^(usgov|usdod)", replace(lower(var.azure_cloudscanner_location), " ", "")))
+  keyvault_private_dns_zone_name = (
+    local.is_azure_government ? "privatelink.vaultcore.usgovcloudapi.net" : "privatelink.vaultcore.azure.net"
+  )
 }
 
 # Create Azure Key Vault for organization-wide secrets
@@ -49,7 +56,7 @@ resource "azurerm_key_vault" "orgwide_key_vault" {
 # Create private DNS zone for Key Vault, dns links will be added per cloudscanner deployment
 resource "azurerm_private_dns_zone" "orgwide_keyvault_dns_zone" {
   count               = local.cloudscanner_enabled && (var.key_vault_deny_traffic || var.key_vault_private_network) ? 1 : 0
-  name                = "privatelink.vaultcore.azure.net"
+  name                = local.keyvault_private_dns_zone_name
   resource_group_name = azurerm_resource_group.orgwide_resource_group[0].name
 }
 

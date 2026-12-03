@@ -33,3 +33,16 @@ see. The domain must be one of the FedRAMP domains (`upwind.us`, `govdev.upwind.
 first resource group create fails.
 
 **Scope:** the `azure_cloudscanner_location` variable in `variables.tf`, and `tests/location.tftest.hcl`.
+
+## Key Vault private DNS zone
+
+| | Commercial (`tenant`) | FedRAMP (this module) |
+| --- | --- | --- |
+| Org-wide Key Vault private DNS zone | `privatelink.vaultcore.azure.net` | `privatelink.vaultcore.usgovcloudapi.net` in an Azure Government region (`usgov*`, `usdod*`), `privatelink.vaultcore.azure.net` otherwise |
+
+**Why:** a Key Vault private endpoint only resolves through its own cloud's privatelink zone, and FedRAMP onboards
+Azure Government tenants as well as public ones. Terraform can't read the provider's cloud, so the zone follows
+`azure_cloudscanner_location`, which must already be a region in that cloud.
+
+**Scope:** the zone locals and `azurerm_private_dns_zone.orgwide_keyvault_dns_zone` in `cloudscanner_secrets.tf`, and
+`tests/keyvault_dns_zone.tftest.hcl`.
