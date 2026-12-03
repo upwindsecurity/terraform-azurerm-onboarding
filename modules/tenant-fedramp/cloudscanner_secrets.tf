@@ -6,7 +6,8 @@ locals {
   key_vault_name = "kv-${substr(sha1(var.upwind_organization_id), 0, 11)}${var.resource_suffix}"
 
   # Terraform can't read the provider's cloud, so take it from the region: Azure Government regions are usgov*/usdod*.
-  is_azure_government = can(regex("^(usgov|usdod)", lower(var.azure_cloudscanner_location)))
+  # Spaces are dropped because azurerm also accepts display names such as "US Gov Virginia".
+  is_azure_government = can(regex("^(usgov|usdod)", replace(lower(var.azure_cloudscanner_location), " ", "")))
   keyvault_private_dns_zone_name = (
     local.is_azure_government ? "privatelink.vaultcore.usgovcloudapi.net" : "privatelink.vaultcore.azure.net"
   )
