@@ -226,9 +226,14 @@ run "scan_network_can_empty_the_rg_and_join_role_only_joins" {
   }
   assert {
     condition = alltrue([
-      for a in azurerm_role_definition.dspm_sql_managed_instance_network_join[0].permissions[0].actions : endswith(a, "/join/action")
+      for a in azurerm_role_definition.dspm_sql_managed_instance_network_join[0].permissions[0].actions :
+      endswith(a, "/join/action") || a == "Microsoft.Network/virtualNetworks/subnets/read"
     ])
-    error_message = "the subscription-wide DSPM join role must only grant join actions"
+    error_message = "the subscription-wide DSPM join role must only grant join actions and subnet read"
+  }
+  assert {
+    condition     = contains(azurerm_role_definition.dspm_sql_managed_instance_network_join[0].permissions[0].actions, "Microsoft.Network/virtualNetworks/subnets/read")
+    error_message = "the executor must be able to read the scanner's Azure SQL MI subnet before creating the scan instance in it"
   }
 }
 
@@ -270,50 +275,6 @@ run "saas_uses_snapshot_sp_without_private_endpoint_rights" {
   assert {
     condition     = length(azurerm_role_definition.dspm_sql_managed_instance_network_join) == 0 && length(azurerm_role_assignment.dspm_sql_managed_instance_network_join) == 0
     error_message = "SaaS gets no subscription-wide join (its worker is in Upwind's tenant)"
-  }
-  assert {
-    condition = length(azurerm_role_definition.dspm_sql_managed_instance_worker_peering) == 0 && length([
-      for a in azurerm_role_definition.dspm_sql_managed_instance_scan_network[0].permissions[0].actions : a
-      if strcontains(a, "virtualNetworkPeerings") || endswith(a, "/peer/action")
-    ]) == 0
-    error_message = "SaaS gets no VNet peering rights (it reaches the scan instance through a private endpoint)"
-  }
-}
-
-# Outpost peers the scan VNet with the worker's VNet: the scan side in the scan RG, the worker side through its own
-# subscription-wide role, so the join role stays join only.
-run "outpost_peers_the_scan_vnet_with_the_worker_vnet" {
-  command = plan
-  variables {
-    upwind_feature_dspm_azure_sql_managed_instance_enabled = true
-  }
-
-  assert {
-    condition = alltrue([
-      for a in [
-        "Microsoft.Network/virtualNetworks/peer/action",
-        "Microsoft.Network/virtualNetworks/virtualNetworkPeerings/write",
-        "Microsoft.Network/virtualNetworks/virtualNetworkPeerings/delete",
-      ] : contains(azurerm_role_definition.dspm_sql_managed_instance_scan_network[0].permissions[0].actions, a)
-    ])
-    error_message = "Outpost Scan Network must let the executor peer the scan VNet, and offboarding delete the peering"
-  }
-  assert {
-    condition = toset(azurerm_role_definition.dspm_sql_managed_instance_worker_peering[0].permissions[0].actions) == toset([
-      "Microsoft.Network/virtualNetworks/read",
-      "Microsoft.Network/virtualNetworks/peer/action",
-      "Microsoft.Network/virtualNetworks/virtualNetworkPeerings/read",
-      "Microsoft.Network/virtualNetworks/virtualNetworkPeerings/write",
-      "Microsoft.Network/virtualNetworks/virtualNetworkPeerings/delete",
-    ])
-    error_message = "the worker peering role reads the worker VNet and manages its peerings, nothing more"
-  }
-  assert {
-    condition = alltrue([
-      azurerm_role_definition.dspm_sql_managed_instance_worker_peering[0].scope == "/subscriptions/00000000-0000-0000-0000-000000000000",
-      azurerm_role_assignment.dspm_sql_managed_instance_worker_peering[0].scope == "/subscriptions/00000000-0000-0000-0000-000000000000",
-    ])
-    error_message = "the worker VNet is in the scanner's own RG, unknown at onboarding, so its side is on the orchestrator subscription"
   }
 }
 
@@ -646,14 +607,9 @@ run "role_definition_wait_tracks_every_definition" {
     values          = { role_definition_id = "11111111-0000-0000-0000-000000000003" }
   }
   override_resource {
-    target          = azurerm_role_definition.dspm_sql_managed_instance_worker_peering
-    override_during = plan
-    values          = { role_definition_id = "11111111-0000-0000-0000-000000000004" }
-  }
-  override_resource {
     target          = azurerm_role_definition.dspm_sql_managed_instance_resource_providers
     override_during = plan
-    values          = { role_definition_id = "11111111-0000-0000-0000-000000000005" }
+    values          = { role_definition_id = "11111111-0000-0000-0000-000000000004" }
   }
 
   assert {
@@ -662,9 +618,8 @@ run "role_definition_wait_tracks_every_definition" {
       "11111111-0000-0000-0000-000000000002",
       "11111111-0000-0000-0000-000000000003",
       "11111111-0000-0000-0000-000000000004",
-      "11111111-0000-0000-0000-000000000005",
     ]
-    error_message = "the definition wait must be triggered by every definition, the Outpost join and peering roles included, so adding one later waits again"
+    error_message = "the definition wait must be triggered by every definition, the Outpost join role included, so adding one later waits again"
   }
 }
 
