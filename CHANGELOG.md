@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.28.1](https://github.com/upwindsecurity/terraform-azurerm-onboarding/compare/v1.28.0...v1.28.1) (2026-12-03)
+
+### Bug Fixes
+
+* **UP-13042:** default tenant-fedramp to an Azure Government region ([#144](https://github.com/upwindsecurity/terraform-azurerm-onboarding/issues/144)) ([23d40b3](https://github.com/upwindsecurity/terraform-azurerm-onboarding/commit/23d40b357293a83f57612acdfcedbdd6351c7f3d))
+
 ## [1.3.0](https://github.com/upwindsecurity/terraform-azurerm-onboarding/compare/v1.2.0...v1.3.0) (2025-08-22)
 
 ### Features
