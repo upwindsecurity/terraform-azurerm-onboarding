@@ -4,7 +4,7 @@
 # point-in-time restore copies each database into an Upwind-owned scan managed
 # instance in the orchestrator subscription (one per region, shared by every
 # source instance in that region), the worker samples the copy through a private
-# endpoint, and the copy is dropped. Design: Confluence "Azure SQL DSPM",
+# endpoint (Outpost: or VNet peering, per org), and the copy is dropped. Design: Confluence "Azure SQL DSPM",
 # Permissions / Networking / Onboarding Terraform.
 #
 # This file provisions only what has to exist before the first scan:
@@ -169,6 +169,26 @@ locals {
     "Microsoft.Network/privateDnsZones/virtualNetworkLinks/delete",
   ]
 
+  # Outpost only: VNet peering between the scan VNet and the worker's VNet, which
+  # replaces the private endpoint per org. These cover the scan VNet's side.
+  dspm_sql_managed_instance_scan_network_peering_actions = [
+    "Microsoft.Network/virtualNetworks/peer/action",
+    "Microsoft.Network/virtualNetworks/virtualNetworkPeerings/read",
+    "Microsoft.Network/virtualNetworks/virtualNetworkPeerings/write",
+    "Microsoft.Network/virtualNetworks/virtualNetworkPeerings/delete",
+  ]
+
+  # Outpost only: the worker VNet's side of the peering. The worker VNet is in
+  # the scanner's own RG, unknown at onboarding, so this is assigned on the
+  # orchestrator subscription. The read is for its address space and peerings.
+  dspm_sql_managed_instance_worker_peering_actions = [
+    "Microsoft.Network/virtualNetworks/read",
+    "Microsoft.Network/virtualNetworks/peer/action",
+    "Microsoft.Network/virtualNetworks/virtualNetworkPeerings/read",
+    "Microsoft.Network/virtualNetworks/virtualNetworkPeerings/write",
+    "Microsoft.Network/virtualNetworks/virtualNetworkPeerings/delete",
+  ]
+
   # Outpost only: join rights on the worker's network. The private endpoint goes
   # into the worker's subnet and the DNS zone is linked to the worker's VNet; both
   # are created per scanner by the CloudScanner deployment in its own RG, unknown
@@ -274,13 +294,14 @@ resource "azurerm_role_definition" "dspm_sql_managed_instance_scan_instance_oper
 resource "azurerm_role_definition" "dspm_sql_managed_instance_scan_network" {
   count       = local.dspm_sql_managed_instance_enabled ? 1 : 0
   name        = "UpwindDSPMSQLMIScanNetwork-${local.resource_suffix}"
-  description = "Upwind DSPM: build the Azure SQL scan instance network (VNet, delegated subnet, NSG, route table)${local.dspm_sql_managed_instance_outpost ? " and its private endpoints and private DNS zones" : ""}, and delete them on offboarding."
+  description = "Upwind DSPM: build the Azure SQL scan instance network (VNet, delegated subnet, NSG, route table)${local.dspm_sql_managed_instance_outpost ? ", its private endpoints and private DNS zones, and its VNet peerings with the CloudScanner workers" : ""}, and delete them on offboarding."
   scope       = azurerm_resource_group.dspm_sql_managed_instance[0].id
 
   permissions {
     actions = concat(
       local.dspm_sql_managed_instance_scan_network_actions,
       local.dspm_sql_managed_instance_outpost ? local.dspm_sql_managed_instance_scan_network_private_endpoint_actions : [],
+      local.dspm_sql_managed_instance_outpost ? local.dspm_sql_managed_instance_scan_network_peering_actions : [],
     )
     not_actions = []
   }
@@ -294,6 +315,19 @@ resource "azurerm_role_definition" "dspm_sql_managed_instance_network_join" {
 
   permissions {
     actions     = local.dspm_sql_managed_instance_network_join_actions
+    not_actions = []
+  }
+}
+
+# Outpost only, on the orchestrator subscription like the join role, kept apart so that one stays join only.
+resource "azurerm_role_definition" "dspm_sql_managed_instance_worker_peering" {
+  count       = local.dspm_sql_managed_instance_outpost ? 1 : 0
+  name        = "UpwindDSPMSQLMIWorkerPeering-${local.resource_suffix}"
+  description = "Upwind DSPM: peer the CloudScanner worker's VNet with the Azure SQL scan instance's VNet, and delete the peering on offboarding. Peering only."
+  scope       = local.orchestrator_subscription_scope
+
+  permissions {
+    actions     = local.dspm_sql_managed_instance_worker_peering_actions
     not_actions = []
   }
 }
@@ -318,6 +352,7 @@ resource "time_sleep" "dspm_sql_managed_instance_role_definition_wait" {
     azurerm_role_definition.dspm_sql_managed_instance_scan_instance_operator,
     azurerm_role_definition.dspm_sql_managed_instance_scan_network,
     azurerm_role_definition.dspm_sql_managed_instance_network_join,
+    azurerm_role_definition.dspm_sql_managed_instance_worker_peering,
     azurerm_role_definition.dspm_sql_managed_instance_resource_providers,
   ]
   create_duration = var.azure_role_definition_wait_time
@@ -328,6 +363,7 @@ resource "time_sleep" "dspm_sql_managed_instance_role_definition_wait" {
       azurerm_role_definition.dspm_sql_managed_instance_scan_instance_operator[*].role_definition_id,
       azurerm_role_definition.dspm_sql_managed_instance_scan_network[*].role_definition_id,
       azurerm_role_definition.dspm_sql_managed_instance_network_join[*].role_definition_id,
+      azurerm_role_definition.dspm_sql_managed_instance_worker_peering[*].role_definition_id,
       azurerm_role_definition.dspm_sql_managed_instance_resource_providers[*].role_definition_id,
     ))
   }
@@ -352,6 +388,14 @@ resource "azurerm_role_assignment" "dspm_sql_managed_instance_scan_network" {
 resource "azurerm_role_assignment" "dspm_sql_managed_instance_network_join" {
   count              = local.dspm_sql_managed_instance_outpost ? 1 : 0
   role_definition_id = azurerm_role_definition.dspm_sql_managed_instance_network_join[0].role_definition_resource_id
+  principal_id       = local.dspm_sql_managed_instance_principal_id
+  scope              = local.orchestrator_subscription_scope
+  depends_on         = [time_sleep.dspm_sql_managed_instance_role_definition_wait[0]]
+}
+
+resource "azurerm_role_assignment" "dspm_sql_managed_instance_worker_peering" {
+  count              = local.dspm_sql_managed_instance_outpost ? 1 : 0
+  role_definition_id = azurerm_role_definition.dspm_sql_managed_instance_worker_peering[0].role_definition_resource_id
   principal_id       = local.dspm_sql_managed_instance_principal_id
   scope              = local.orchestrator_subscription_scope
   depends_on         = [time_sleep.dspm_sql_managed_instance_role_definition_wait[0]]
