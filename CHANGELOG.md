@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.28.2](https://github.com/upwindsecurity/terraform-azurerm-onboarding/compare/v1.28.1...v1.28.2) (2026-12-03)
+
+### Bug Fixes
+
+* **UP-13042:** match the tenant-fedramp Key Vault private DNS zone to… ([#147](https://github.com/upwindsecurity/terraform-azurerm-onboarding/issues/147)) ([e07c980](https://github.com/upwindsecurity/terraform-azurerm-onboarding/commit/e07c9804c66c5c207b47ec037d85648560ec9158))
+
 ## [1.3.0](https://github.com/upwindsecurity/terraform-azurerm-onboarding/compare/v1.2.0...v1.3.0) (2025-08-22)
 
 ### Features
