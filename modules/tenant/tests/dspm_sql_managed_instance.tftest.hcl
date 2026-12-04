@@ -226,9 +226,23 @@ run "scan_network_can_empty_the_rg_and_join_role_only_joins" {
   }
   assert {
     condition = alltrue([
-      for a in azurerm_role_definition.dspm_sql_managed_instance_network_join[0].permissions[0].actions : endswith(a, "/join/action")
+      for a in azurerm_role_definition.dspm_sql_managed_instance_network_join[0].permissions[0].actions :
+      endswith(a, "/join/action") || a == "Microsoft.Network/virtualNetworks/subnets/read"
     ])
-    error_message = "the subscription-wide DSPM join role must only grant join actions"
+    error_message = "the subscription-wide DSPM join role must only grant join actions and subnet read"
+  }
+  assert {
+    condition     = contains(azurerm_role_definition.dspm_sql_managed_instance_network_join[0].permissions[0].actions, "Microsoft.Network/virtualNetworks/subnets/read")
+    error_message = "the executor must be able to read the scanner's Azure SQL MI subnet before creating the scan instance in it"
+  }
+  assert {
+    condition = alltrue([
+      for a in [
+        "Microsoft.Network/networkSecurityGroups/join/action",
+        "Microsoft.Network/routeTables/join/action",
+      ] : contains(azurerm_role_definition.dspm_sql_managed_instance_network_join[0].permissions[0].actions, a)
+    ])
+    error_message = "the scan instance joins the NSG and route table on the scanner's Azure SQL MI subnet, outside the scan RG"
   }
 }
 
