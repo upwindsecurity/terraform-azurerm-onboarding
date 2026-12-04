@@ -208,6 +208,12 @@ variable "azure_cloudscanner_location" {
   default     = "westus"
 }
 
+variable "cloudscanner_deployment_role_enabled" {
+  description = "Set to false when you deploy the CloudScanners yourself instead of letting Upwind deploy them. The CloudScannerDeploymentRole and its assignment to the onboarding service principal are then not created, so Upwind cannot create, update or remove scanner infrastructure in the orchestrator subscription; the shared CloudScanner resources (resource group, Key Vault, identities, worker, scaler and target roles) are unchanged. The service principal gets a narrow CloudScannerScalingRole instead (resize the scanner scale sets, remove finished instances, leftover disks and snapshots, read quota and subnet usage), so Upwind can still scale the scanners you deploy. Ask Upwind to set your organization to manual scanner deployment before applying with false. Switching an existing tenant from true to false takes away Upwind's rights to update or remove the scanners it already deployed, including during offboarding, so have those scanners removed in Upwind first. Ignored when CloudScanner is not enabled or saas_enabled is true."
+  type        = bool
+  default     = true
+}
+
 variable "disable_function_scanning" {
   description = "Legacy opt-out (poorly named): if true, disables the Storage Blob Data Reader / Storage File Data Privileged Reader grants that back DSPM. Retained for backwards compatibility; prefer upwind_feature_dspm_enabled to control DSPM. DSPM is enabled only when upwind_feature_dspm_enabled is true AND this is false. Setting it true also turns off Azure SQL Managed Instance DSPM (upwind_feature_dspm_azure_sql_managed_instance_enabled)."
   type        = bool

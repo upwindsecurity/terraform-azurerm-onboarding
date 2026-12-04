@@ -3,6 +3,12 @@
 locals {
   resource_suffix = format("%s%s", var.upwind_organization_id, var.resource_suffix)
 
+  # The deployer role lets Upwind create and remove scanners in the orchestrator
+  # subscription. Without it the customer deploys each scanner themselves, and
+  # the service principal gets only what scaling needs (see below).
+  deployment_role_enabled = local.cloudscanner_enabled && var.cloudscanner_deployment_role_enabled
+  scaling_role_enabled    = local.cloudscanner_enabled && !var.cloudscanner_deployment_role_enabled
+
   # DSPM (data-plane blob read) is enabled only when the customer opts in via
   # upwind_feature_dspm_enabled AND has not set the legacy disable_function_scanning
   # opt-out. Either control can turn DSPM off; default is on. Used to gate the
@@ -55,7 +61,7 @@ locals {
 }
 
 resource "azurerm_role_definition" "deployer" {
-  count       = local.cloudscanner_enabled ? 1 : 0
+  count       = local.deployment_role_enabled ? 1 : 0
   name        = "CloudScannerDeploymentRole-${local.resource_suffix}"
   description = "Role for CloudScanner deployment to create and manage resources in this subscription"
   scope       = local.orchestrator_subscription_scope
@@ -80,18 +86,58 @@ resource "azurerm_role_definition" "deployer" {
 
 # Wait for the deployer role definition to be created
 resource "time_sleep" "deployer_role_definition_wait" {
-  count           = local.cloudscanner_enabled ? 1 : 0
+  count           = local.deployment_role_enabled ? 1 : 0
   depends_on      = [azurerm_role_definition.deployer]
   create_duration = var.azure_role_definition_wait_time
 }
 
 # role assignment for our AD application's service principal
 resource "azurerm_role_assignment" "deployer" {
-  count              = local.cloudscanner_enabled ? 1 : 0
+  count              = local.deployment_role_enabled ? 1 : 0
   role_definition_id = azurerm_role_definition.deployer[0].role_definition_resource_id
   principal_id       = local.service_principal_object_id
   scope              = local.orchestrator_subscription_scope
   depends_on         = [time_sleep.deployer_role_definition_wait[0]]
+}
+
+# Scaling runs in Upwind's own workflows as the onboarding service principal,
+# which normally gets its compute rights from the deployer role. Without that
+# role it gets this one instead, or the scanners never scale up. Separate from
+# CloudScannerScalerRole below, which belongs to the older in-tenant scaler job.
+resource "azurerm_role_definition" "scaling" {
+  count       = local.scaling_role_enabled ? 1 : 0
+  name        = "CloudScannerScalingRole-${local.resource_suffix}"
+  description = "Role for Upwind to scale customer-deployed CloudScanner scale sets in this subscription"
+  scope       = local.orchestrator_subscription_scope
+  permissions {
+    actions = [
+      # Read and resize the scale set, and remove finished instances
+      "Microsoft.Compute/virtualMachineScaleSets/read",
+      "Microsoft.Compute/virtualMachineScaleSets/write",
+      "Microsoft.Compute/virtualMachineScaleSets/delete/action",
+      # Clean up disks and snapshots left behind by a scan
+      "Microsoft.Compute/disks/delete",
+      "Microsoft.Compute/snapshots/delete",
+      # Cap a scale-up to the Spot vCPU quota and the subnet's free addresses
+      "Microsoft.Compute/locations/usages/read",
+      "Microsoft.Compute/skus/read",
+      "Microsoft.Network/virtualNetworks/usages/read",
+    ]
+  }
+}
+
+resource "time_sleep" "scaling_role_definition_wait" {
+  count           = local.scaling_role_enabled ? 1 : 0
+  depends_on      = [azurerm_role_definition.scaling]
+  create_duration = var.azure_role_definition_wait_time
+}
+
+resource "azurerm_role_assignment" "scaling" {
+  count              = local.scaling_role_enabled ? 1 : 0
+  role_definition_id = azurerm_role_definition.scaling[0].role_definition_resource_id
+  principal_id       = local.service_principal_object_id
+  scope              = local.orchestrator_subscription_scope
+  depends_on         = [time_sleep.scaling_role_definition_wait[0]]
 }
 
 # endregion
