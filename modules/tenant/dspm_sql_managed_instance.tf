@@ -54,6 +54,13 @@
 # turning the feature off first removes the roles and strands whatever is still
 # in the RG (see the dspm_sql_managed_instance_offboard_first check).
 #
+# Same VNet (Outpost): the instance itself stays in the scan RG, but its
+# network is the scanner's upwind-cs-sqlmi-subnet in the scanner's RG. Azure
+# won't delete that subnet (or the scanner's VNet or RG) while the instance is
+# in it, nor for up to ~90 minutes after, while its virtual cluster is torn
+# down. So the scan instance goes first, then the scanner: offboarding must
+# delete the instance and wait out its virtual cluster before the scanner's RG.
+#
 # Deliberately NOT granted: privateEndpointConnectionsApproval/action and the
 # managedInstances/*/action wildcard it would need (the executor creates the
 # endpoint as a manual request and approves it with
@@ -170,15 +177,20 @@ locals {
   ]
 
   # Outpost only: join rights on the worker's network. The private endpoint goes
-  # into the worker's subnet and the DNS zone is linked to the worker's VNet; both
-  # are created per scanner by the CloudScanner deployment in its own RG, unknown
-  # at onboarding, so this is assigned on the orchestrator subscription. The role
-  # itself only reads and joins; see "Effective access in Outpost" above.
+  # into the worker's subnet and the DNS zone is linked to the worker's VNet; with
+  # same VNet the scan instance goes into the scanner's upwind-cs-sqlmi-subnet and
+  # joins its NSG and route table. All are created per scanner by the CloudScanner
+  # deployment in its own RG, unknown at onboarding, so this is assigned on the
+  # orchestrator subscription. The role itself only reads and joins; see
+  # "Effective access in Outpost" above.
   dspm_sql_managed_instance_network_join_actions = [
     "Microsoft.Network/virtualNetworks/subnets/join/action",
     "Microsoft.Network/virtualNetworks/join/action",
     # The scanner's Azure SQL MI subnet, checked before the scan instance is created in it.
     "Microsoft.Network/virtualNetworks/subnets/read",
+    # The scan instance joins the NSG and route table on the scanner's subnet, as it does in the scan RG.
+    "Microsoft.Network/networkSecurityGroups/join/action",
+    "Microsoft.Network/routeTables/join/action",
   ]
 
   # Both modes: an ARM PUT registers nothing, so the executor registers the providers it creates under (else the first
@@ -229,15 +241,15 @@ data "azurerm_resources" "dspm_sql_managed_instance_scan_instances" {
 check "dspm_sql_managed_instance_offboard_first" {
   assert {
     condition     = local.dspm_sql_managed_instance_enabled || length(local.dspm_sql_managed_instance_scan_rg_instances) == 0
-    error_message = "Azure SQL MI DSPM is off, but ${local.dspm_sql_managed_instance_scan_rg_name} still holds the scan managed instance(s) ${join(", ", local.dspm_sql_managed_instance_scan_rg_instances)}, which keep billing. Applying removes the roles Upwind needs to delete them, and the resource group delete then fails. Keep the feature on (upwind_feature_dspm_azure_sql_managed_instance_enabled, with DSPM enabled) until the scanners/org are offboarded in Upwind, which empties the RG, then turn it off. If the roles are already gone, either turn the feature back on and offboard in Upwind, or delete the RG yourself."
+    error_message = "Azure SQL MI DSPM is off, but ${local.dspm_sql_managed_instance_scan_rg_name} still holds the scan managed instance(s) ${join(", ", local.dspm_sql_managed_instance_scan_rg_instances)}, which keep billing. Applying removes the roles Upwind needs to delete them, and the resource group delete then fails. Keep the feature on (upwind_feature_dspm_azure_sql_managed_instance_enabled, with DSPM enabled) until the scanners/org are offboarded in Upwind, which empties the RG, then turn it off. An instance in a scanner's VNet also blocks deleting that scanner until about 90 minutes after the instance is gone. If the roles are already gone, either turn the feature back on and offboard in Upwind, or delete the RG yourself."
   }
 }
 
 # region Resource group
 
-# Holds each region's scan instance and its network, and in Outpost the private
-# endpoints and private DNS zones, all created by the executor and removed by
-# Upwind's offboarding. If destroy has to delete them itself, Azure holds a
+# Holds each region's scan instance and, unless it is in the scanner's VNet
+# (same VNet), its network, and in Outpost the private endpoints and private
+# DNS zones, all created by the executor and removed by Upwind's offboarding. If destroy has to delete them itself, Azure holds a
 # managed instance subnet for up to ~90 minutes after the last instance in it is
 # removed (virtual cluster teardown), so deleting this RG may need a retry.
 resource "azurerm_resource_group" "dspm_sql_managed_instance" {
@@ -291,7 +303,7 @@ resource "azurerm_role_definition" "dspm_sql_managed_instance_scan_network" {
 resource "azurerm_role_definition" "dspm_sql_managed_instance_network_join" {
   count       = local.dspm_sql_managed_instance_outpost ? 1 : 0
   name        = "UpwindDSPMSQLMINetworkJoin-${local.resource_suffix}"
-  description = "Upwind DSPM: join the CloudScanner worker's subnet and VNet for the scan instance's private endpoint and DNS link, and read and join the scanner's Azure SQL MI subnet for the scan instance. Read and join only."
+  description = "Upwind DSPM: join the CloudScanner worker's subnet and VNet for the scan instance's private endpoint and DNS link, and read and join the scanner's Azure SQL MI subnet, its NSG and route table for the scan instance. Read and join only."
   scope       = local.orchestrator_subscription_scope
 
   permissions {
