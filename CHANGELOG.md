@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.25.0](https://github.com/upwindsecurity/terraform-azurerm-onboarding/compare/v1.24.0...v1.25.0) (2026-11-30)
+
+### Features
+
+* **UP-14344:** give the Azure SQL MI scan instances an identity with Key Vault grants for customer-managed TDE keys ([#131](https://github.com/upwindsecurity/terraform-azurerm-onboarding/issues/131)) ([0f2bb4b](https://github.com/upwindsecurity/terraform-azurerm-onboarding/commit/0f2bb4bf047cac73a91dd92f4246b8915145b13a))
+
 ## [1.3.0](https://github.com/upwindsecurity/terraform-azurerm-onboarding/compare/v1.2.0...v1.3.0) (2025-08-22)
 
 ### Features
