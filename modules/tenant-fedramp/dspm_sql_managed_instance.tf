@@ -58,11 +58,15 @@
 # network is the scanner's upwind-cs-sqlmi-subnet in the scanner's RG. Azure
 # won't delete that subnet (or the scanner's VNet or RG) while the instance is
 # in it, nor for up to ~90 minutes after, while its virtual cluster is torn
-# down. So the scan instance goes first, then the scanner: offboarding must
-# delete the instance and wait out its virtual cluster before the scanner's RG.
-# The instance is shared by the org's scanners in its region, so removing only
-# the scanner whose subnet holds it still deletes it first: the other scanners
-# there scan nothing until one of them recreates it in its own VNet.
+# down. Upwind's offboarding doesn't delete the instance yet, so until it does
+# these steps are manual, in this order (as in upwind-azure-serverless's
+# azure-cloudscanner README):
+#   1. Upwind sets the dspm-azure-sql-mi-private-endpoint flag on the org, so
+#      DSPM doesn't recreate the instance in this subnet.
+#   2. Delete the instance: az sql mi delete --ids <instance ID>.
+#   3. About 90 minutes later, offboard the scanner in Upwind.
+# The instance is shared by the org's scanners in its region: after step 1 they
+# recreate it in the scan RG's VNet and reach it by private endpoint.
 #
 # Deliberately NOT granted: privateEndpointConnectionsApproval/action and the
 # managedInstances/*/action wildcard it would need (the executor creates the
@@ -244,7 +248,7 @@ data "azurerm_resources" "dspm_sql_managed_instance_scan_instances" {
 check "dspm_sql_managed_instance_offboard_first" {
   assert {
     condition     = local.dspm_sql_managed_instance_enabled || length(local.dspm_sql_managed_instance_scan_rg_instances) == 0
-    error_message = "Azure SQL MI DSPM is off, but ${local.dspm_sql_managed_instance_scan_rg_name} still holds the scan managed instance(s) ${join(", ", local.dspm_sql_managed_instance_scan_rg_instances)}, which keep billing. Applying removes the roles Upwind needs to delete them, and the resource group delete then fails. Keep the feature on (upwind_feature_dspm_azure_sql_managed_instance_enabled, with DSPM enabled) until the scanners/org are offboarded in Upwind, which empties the RG, then turn it off. An instance in a scanner's VNet also blocks deleting that scanner until about 90 minutes after the instance is gone; removing only that scanner deletes the instance the org's other scanners in its region share, until one of them recreates it. If the roles are already gone, either turn the feature back on and offboard in Upwind, or delete the RG yourself."
+    error_message = "Azure SQL MI DSPM is off, but ${local.dspm_sql_managed_instance_scan_rg_name} still holds the scan managed instance(s) ${join(", ", local.dspm_sql_managed_instance_scan_rg_instances)}, which keep billing. Applying removes the roles Upwind needs to delete them, and the resource group delete then fails. Keep the feature on (upwind_feature_dspm_azure_sql_managed_instance_enabled, with DSPM enabled) until the scanners/org are offboarded in Upwind, which empties the RG, then turn it off. An instance in a scanner's VNet also blocks deleting that scanner until about 90 minutes after the instance is gone. Until Upwind's offboarding deletes it, that is manual: have Upwind set the dspm-azure-sql-mi-private-endpoint flag on the org, delete the instance, wait about 90 minutes, then offboard the scanner. The org's other scanners in its region then recreate it in the scan RG's VNet. If the roles are already gone, either turn the feature back on and offboard in Upwind, or delete the RG yourself."
   }
 }
 
