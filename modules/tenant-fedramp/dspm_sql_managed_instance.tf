@@ -123,6 +123,11 @@ locals {
     # Long-running operation status. managedDatabaseAzureAsyncOperation/read is
     # checked by ARM but is not a published operation, so only the wildcard works.
     "Microsoft.Sql/locations/*/read",
+    # The scan instance's activity log: restores still running from an earlier
+    # executor run (Azure lists a copy only once it is online) and why a restore
+    # failed. Read-only. Without it the executor still scans, but tells the
+    # state machine the log is unreadable.
+    "Microsoft.Insights/eventtypes/values/read",
   ]
 
   # Only when TDE key vaults are listed (the TDE key identity below exists):

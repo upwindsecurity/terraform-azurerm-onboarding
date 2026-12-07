@@ -138,6 +138,7 @@ run "scan_instance_operator_has_scan_cycle_actions" {
         "Microsoft.Sql/managedInstances/privateEndpointConnections/write",
         "Microsoft.Sql/managedInstances/validateAzureKeyVaultEncryptionKey/action",
         "Microsoft.Sql/locations/*/read",
+        "Microsoft.Insights/eventtypes/values/read",
       ] : contains(azurerm_role_definition.dspm_sql_managed_instance_scan_instance_operator[0].permissions[0].actions, a)
     ])
     error_message = "Scan Instance Operator is missing an action the scan cycle needs"
@@ -887,6 +888,7 @@ run "dspm_roles_grant_no_compute" {
         "Microsoft.Resources/subscriptions/resourceGroups/read",
         "Microsoft.ManagedIdentity/userAssignedIdentities/read",
         "Microsoft.ManagedIdentity/userAssignedIdentities/assign/action",
+        "Microsoft.Insights/eventtypes/values/read",
       ], a)
     ])
     error_message = "the DSPM orchestrator roles may only grant Microsoft.Sql, Microsoft.Network, RG read and identity read and assign actions: anything that can run code could sign in as the TDE identity"
