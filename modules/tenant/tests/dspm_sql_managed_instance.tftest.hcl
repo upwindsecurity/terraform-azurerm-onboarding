@@ -864,8 +864,8 @@ run "rejects_key_ids" {
 # The TDE identity can unwrap the customer's keys, so whoever can attach it to
 # compute and sign in as it gets that access. The DSPM roles never add compute
 # (or any other namespace that can host code): every action is Microsoft.Sql or
-# Microsoft.Network, reading the RG, or attaching the identity, which the scan
-# instance needs. In Outpost the CloudScanner deployer role already grants
+# Microsoft.Network, reading the RG, reading the scan instance's activity log,
+# or attaching the identity, which the scan instance needs. In Outpost the CloudScanner deployer role already grants
 # compute and assign/action subscription-wide (see the module comment); that is
 # outside these roles.
 run "dspm_roles_grant_no_compute" {
@@ -891,7 +891,7 @@ run "dspm_roles_grant_no_compute" {
         "Microsoft.Insights/eventtypes/values/read",
       ], a)
     ])
-    error_message = "the DSPM orchestrator roles may only grant Microsoft.Sql, Microsoft.Network, RG read and identity read and assign actions: anything that can run code could sign in as the TDE identity"
+    error_message = "the DSPM orchestrator roles may only grant Microsoft.Sql, Microsoft.Network, RG read, activity log read and identity read and assign actions: anything that can run code could sign in as the TDE identity"
   }
   assert {
     condition = alltrue([
