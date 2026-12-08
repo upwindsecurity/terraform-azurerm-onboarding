@@ -14,10 +14,12 @@ the orchestrator subscription, scans the copy with the CloudScanner worker, and 
 
 ## What it creates for Azure SQL MI DSPM
 
-- The resource group `upwind-cs-sqlmi-rg-<orgId>` in the orchestrator subscription, for the scan instances and their
-  network, which Upwind creates on the first scan in each region.
+- The resource group `upwind-cs-sqlmi-rg-<orgId>` in the orchestrator subscription, for the scan instances, which
+  Upwind creates on the first scan in each region. A scan instance goes in a scanner's own VNet when that scanner was
+  deployed with its Azure SQL MI subnet (`createSqlMiSubnet`, not set by Upwind's onboarding yet). Otherwise it gets
+  its network in this resource group too, and the worker reaches it by private endpoint.
 - Upwind's roles on that resource group (create, start, stop and restore onto the scan instance; build its network),
-  plus a join-only role for the worker's network.
+  plus a read and join role for the worker's network and the scanner's Azure SQL MI subnet, NSG and route table.
 - A read-only Backup Reader on each listed source instance.
 - Because TDE key vaults are listed: the scan instances' identity, `upwind-cs-sqlmi-scan-identity-<orgId>`, with
   Key Vault Crypto Service Encryption User on each listed vault.
@@ -42,6 +44,21 @@ subscription, so the TDE identity can be created at apply and the first scan doe
 account running Terraform needs the right to register them (Contributor or Owner on the subscription covers it).
 Upwind's principal can also register `Microsoft.Sql` and `Microsoft.Network` itself (role `UpwindDSPMSQLMIResourceProviders`), so a subscription
 where they were left unregistered still works from the first scan.
+
+## Upgrading
+
+An onboarding applied before the scan instance could go in the scanner's VNet gets the NSG, route table and subnet
+read actions only on the next apply. Until then:
+
+- With the CloudScanner deployment role (`cloudscanner_deployment_role_enabled`, the default), nothing fails: that
+  role's `Microsoft.Network/*` on the orchestrator subscription already covers these actions.
+- Without it (`cloudscanner_deployment_role_enabled = false`), Upwind can't read the scanner's subnet at all. Azure
+  answers 403, not 404, so **every** scan instance create fails with `access_denied`, whether or not the scanner has
+  the subnet.
+
+For the second case, apply before DSPM reaches the org's scanners, or ask Upwind to set the
+`dspm-azure-sql-mi-private-endpoint` flag on the org until it is applied. The Azure onboarding stack
+(upwind-azure-serverless) needs the same redeploy.
 
 ## Turning it off
 

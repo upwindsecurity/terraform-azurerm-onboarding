@@ -138,6 +138,7 @@ run "scan_instance_operator_has_scan_cycle_actions" {
         "Microsoft.Sql/managedInstances/privateEndpointConnections/write",
         "Microsoft.Sql/managedInstances/validateAzureKeyVaultEncryptionKey/action",
         "Microsoft.Sql/locations/*/read",
+        "Microsoft.Insights/eventtypes/values/read",
       ] : contains(azurerm_role_definition.dspm_sql_managed_instance_scan_instance_operator[0].permissions[0].actions, a)
     ])
     error_message = "Scan Instance Operator is missing an action the scan cycle needs"
@@ -226,9 +227,23 @@ run "scan_network_can_empty_the_rg_and_join_role_only_joins" {
   }
   assert {
     condition = alltrue([
-      for a in azurerm_role_definition.dspm_sql_managed_instance_network_join[0].permissions[0].actions : endswith(a, "/join/action")
+      for a in azurerm_role_definition.dspm_sql_managed_instance_network_join[0].permissions[0].actions :
+      endswith(a, "/join/action") || a == "Microsoft.Network/virtualNetworks/subnets/read"
     ])
-    error_message = "the subscription-wide DSPM join role must only grant join actions"
+    error_message = "the subscription-wide DSPM join role must only grant join actions and subnet read"
+  }
+  assert {
+    condition     = contains(azurerm_role_definition.dspm_sql_managed_instance_network_join[0].permissions[0].actions, "Microsoft.Network/virtualNetworks/subnets/read")
+    error_message = "the executor must be able to read the scanner's Azure SQL MI subnet before creating the scan instance in it"
+  }
+  assert {
+    condition = alltrue([
+      for a in [
+        "Microsoft.Network/networkSecurityGroups/join/action",
+        "Microsoft.Network/routeTables/join/action",
+      ] : contains(azurerm_role_definition.dspm_sql_managed_instance_network_join[0].permissions[0].actions, a)
+    ])
+    error_message = "the scan instance joins the NSG and route table on the scanner's Azure SQL MI subnet, outside the scan RG"
   }
 }
 
@@ -849,8 +864,8 @@ run "rejects_key_ids" {
 # The TDE identity can unwrap the customer's keys, so whoever can attach it to
 # compute and sign in as it gets that access. The DSPM roles never add compute
 # (or any other namespace that can host code): every action is Microsoft.Sql or
-# Microsoft.Network, reading the RG, or attaching the identity, which the scan
-# instance needs. In Outpost the CloudScanner deployer role already grants
+# Microsoft.Network, reading the RG, reading the scan instance's activity log,
+# or attaching the identity, which the scan instance needs. In Outpost the CloudScanner deployer role already grants
 # compute and assign/action subscription-wide (see the module comment); that is
 # outside these roles.
 run "dspm_roles_grant_no_compute" {
@@ -873,9 +888,10 @@ run "dspm_roles_grant_no_compute" {
         "Microsoft.Resources/subscriptions/resourceGroups/read",
         "Microsoft.ManagedIdentity/userAssignedIdentities/read",
         "Microsoft.ManagedIdentity/userAssignedIdentities/assign/action",
+        "Microsoft.Insights/eventtypes/values/read",
       ], a)
     ])
-    error_message = "the DSPM orchestrator roles may only grant Microsoft.Sql, Microsoft.Network, RG read and identity read and assign actions: anything that can run code could sign in as the TDE identity"
+    error_message = "the DSPM orchestrator roles may only grant Microsoft.Sql, Microsoft.Network, RG read, activity log read and identity read and assign actions: anything that can run code could sign in as the TDE identity"
   }
   assert {
     condition = alltrue([
