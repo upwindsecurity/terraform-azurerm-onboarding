@@ -482,7 +482,10 @@ locals {
     "Microsoft.Sql/managedInstances/keys/read",
     # The source instance's storage in use (storage_space_used_mb), the worst
     # case for each database's size, which ARM doesn't report. Platform metrics
-    # only: no data, no logs.
+    # only: no data, no logs. Unlike the actions above, it isn't limited to SQL:
+    # Azure roles can't limit an action to one resource type, so in the default
+    # (broad) mode it covers the platform metrics of every resource under the
+    # CloudScanner scopes. The allowlist keeps it to the listed instances.
     "Microsoft.Insights/metrics/read",
   ]
 }
@@ -497,7 +500,7 @@ locals {
 resource "azurerm_role_definition" "dspm_sql_managed_instance_backup_reader" {
   for_each          = local.dspm_sql_managed_instance_backup_reader_definitions
   name              = "UpwindDSPMSQLMIBackupReader-${local.resource_suffix}-${split("/", each.key)[length(split("/", each.key)) - 1]}"
-  description       = "Upwind DSPM: read Azure SQL managed instances and their databases, and use their backups as the source of a point-in-time restore onto Upwind's scan instance. Read-only."
+  description       = "Upwind DSPM: read Azure SQL managed instances and their databases, and use their backups as the source of a point-in-time restore onto Upwind's scan instance, and read platform metrics. Read-only."
   scope             = each.key
   assignable_scopes = each.value
 
