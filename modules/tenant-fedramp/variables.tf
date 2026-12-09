@@ -163,6 +163,7 @@ variable "azure_roles" {
   ]
 }
 
+# tflint-ignore: terraform_unused_declarations
 variable "azure_custom_role_name_prefix" {
   description = "DEPRECATED: no longer used. The custom role is named UpwindCustomRole-<org-id><suffix>-<scope id>, matching the ARM template. Kept so existing callers do not break."
   type        = string
