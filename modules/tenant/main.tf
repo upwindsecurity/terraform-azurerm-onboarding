@@ -171,13 +171,6 @@ locals {
   # Upwind-minted WIF app reg, so this is false for both.
   create_new_application = var.azure_application_client_id == null && !var.saas_enabled && !local.wif_enabled
 
-  # Generate a unique custom role name prefix.
-  custom_role_name_prefix = format(
-    "%s-%s",
-    var.azure_custom_role_name_prefix,
-    random_id.uid.hex,
-  )
-
   # Only create credentials if there is a pending tenant and we're not in destroy
   # mode. Never in SaaS mode (secretless, no credential submission) and never in
   # WIF mode: discovery classifies an org as WIF by the ABSENCE of a stored
@@ -247,13 +240,6 @@ data "azuread_service_principal" "msgraph" {
 
 # Generate a random ID to ensure unique naming for Azure resources.
 resource "random_id" "uid" {
-  byte_length = 4
-}
-
-# Generate a random ID to ensure unique naming for Azure custom roles.
-resource "random_id" "rid" {
-  for_each = local.custom_role_assignments
-
   byte_length = 4
 }
 
@@ -351,14 +337,9 @@ resource "azurerm_role_assignment" "builtin" {
 resource "azurerm_role_definition" "custom" {
   for_each = local.custom_role_assignments
 
-  # Use a unique ID for each custom role definition to prevent conflicts
-  # and ensure distinct identification of each role within the Azure
-  # directory. Format the ID as [prefix]-[uid]-[rid].
-  name = format(
-    "%s-%s",
-    local.custom_role_name_prefix,
-    random_id.rid[each.key].hex,
-  )
+  # Same name as the ARM template (mg-roles.bicep / sub-roles.bicep) and the SaaS
+  # path (saas.tf): UpwindCustomRole-<org-id><suffix>-<scope id>, unique per scope.
+  name  = "UpwindCustomRole-${local.resource_suffix}-${split("/", each.value)[length(split("/", each.value)) - 1]}"
   scope = each.value
 
   permissions {
