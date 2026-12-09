@@ -152,7 +152,11 @@ run "scan_instance_operator_has_scan_cycle_actions" {
       for a in ["Microsoft.Sql/managedInstances/keys/read", "Microsoft.Sql/managedInstances/keys/write"] :
       contains(azurerm_role_definition.dspm_sql_managed_instance_scan_instance_operator[0].permissions[0].actions, a)
     ])
-    error_message = "the executor must be able to register a source's TDE key on the scan instance (not yet shown to be unnecessary)"
+    error_message = "the executor must be able to register a source's TDE keys on the scan instance before restoring"
+  }
+  assert {
+    condition     = contains(azurerm_role_definition.dspm_sql_managed_instance_scan_instance_operator[0].permissions[0].actions, "Microsoft.Insights/metrics/read")
+    error_message = "the executor must read the scan instance's storage metric, to report its free storage"
   }
   assert {
     condition = length(setintersection(
@@ -452,8 +456,9 @@ run "backup_reader_defaults_to_the_cloudscanner_scopes" {
       "Microsoft.Sql/managedInstances/databases/readBackups/action",
       "Microsoft.Sql/managedInstances/encryptionProtector/read",
       "Microsoft.Sql/managedInstances/keys/read",
+      "Microsoft.Insights/metrics/read",
     ])
-    error_message = "Backup Reader must grant exactly the five read-only source actions"
+    error_message = "Backup Reader must grant exactly the six read-only source actions"
   }
 }
 
@@ -888,10 +893,11 @@ run "dspm_roles_grant_no_compute" {
         "Microsoft.Resources/subscriptions/resourceGroups/read",
         "Microsoft.ManagedIdentity/userAssignedIdentities/read",
         "Microsoft.ManagedIdentity/userAssignedIdentities/assign/action",
+        "Microsoft.Insights/metrics/read",
         "Microsoft.Insights/eventtypes/values/read",
       ], a)
     ])
-    error_message = "the DSPM orchestrator roles may only grant Microsoft.Sql, Microsoft.Network, RG read, activity log read and identity read and assign actions: anything that can run code could sign in as the TDE identity"
+    error_message = "the DSPM orchestrator roles may only grant Microsoft.Sql, Microsoft.Network, RG read, metric and activity log read, and identity read and assign actions: anything that can run code could sign in as the TDE identity"
   }
   assert {
     condition = alltrue([
