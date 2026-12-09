@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.31.0](https://github.com/upwindsecurity/terraform-azurerm-onboarding/compare/v1.30.0...v1.31.0) (2026-12-09)
+
+### Features
+
+* **UP-15686:** let the SQL MI DSPM executor read storage metrics ([#139](https://github.com/upwindsecurity/terraform-azurerm-onboarding/issues/139)) ([f39f813](https://github.com/upwindsecurity/terraform-azurerm-onboarding/commit/f39f813b0a4fc22609c889c7f8d5d9c7c2a9fe72)), closes [#150](https://github.com/upwindsecurity/terraform-azurerm-onboarding/issues/150)
+
 ## [1.3.0](https://github.com/upwindsecurity/terraform-azurerm-onboarding/compare/v1.2.0...v1.3.0) (2025-08-22)
 
 ### Features
