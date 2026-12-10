@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.29.0](https://github.com/upwindsecurity/terraform-azurerm-onboarding/compare/v1.28.2...v1.29.0) (2026-12-04)
+
+### Features
+
+* **UP-17293:** add an option to omit the CloudScanner deployment role ([#143](https://github.com/upwindsecurity/terraform-azurerm-onboarding/issues/143)) ([c089733](https://github.com/upwindsecurity/terraform-azurerm-onboarding/commit/c0897330f761a160f0fbdfe489a95e22d50e446f))
+
 ## [1.3.0](https://github.com/upwindsecurity/terraform-azurerm-onboarding/compare/v1.2.0...v1.3.0) (2025-08-22)
 
 ### Features
