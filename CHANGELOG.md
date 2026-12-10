@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.30.0](https://github.com/upwindsecurity/terraform-azurerm-onboarding/compare/v1.29.0...v1.30.0) (2026-12-08)
+
+### Features
+
+* **UP-1733:** allow Outpost Azure SQL MI DSPM executor create the scan instance in the scanner's VNet ([#150](https://github.com/upwindsecurity/terraform-azurerm-onboarding/issues/150)) ([d9811b8](https://github.com/upwindsecurity/terraform-azurerm-onboarding/commit/d9811b8dbe488c74e23748b1a2d5018b6f83dbfd)), closes [cloudscanner#4032](https://github.com/upwindsecurity/cloudscanner/issues/4032)
+
 ## [1.3.0](https://github.com/upwindsecurity/terraform-azurerm-onboarding/compare/v1.2.0...v1.3.0) (2025-08-22)
 
 ### Features
