@@ -183,9 +183,11 @@ locals {
     "Microsoft.Network/privateDnsZones/write",
     "Microsoft.Network/privateDnsZones/delete",
     "Microsoft.Network/privateDnsZones/join/action",
-    # The zone group writes the scan instance's A record and removes it with the
-    # endpoint, so the executor never writes records itself: read only.
+    # The DNS zone group on the endpoint normally keeps the A record. A/write stays
+    # as a fallback for the private endpoint path (behind a feature flag), and only
+    # covers zones in this scan resource group.
     "Microsoft.Network/privateDnsZones/A/read",
+    "Microsoft.Network/privateDnsZones/A/write",
     "Microsoft.Network/privateDnsZones/virtualNetworkLinks/read",
     "Microsoft.Network/privateDnsZones/virtualNetworkLinks/write",
     "Microsoft.Network/privateDnsZones/virtualNetworkLinks/delete",

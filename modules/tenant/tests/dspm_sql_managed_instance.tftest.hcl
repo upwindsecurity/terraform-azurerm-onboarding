@@ -246,8 +246,8 @@ run "outpost_scan_network_builds_network_and_private_endpoint" {
     error_message = "Outpost Scan Network must let the executor put a DNS zone group on its private endpoint, which keeps the A record"
   }
   assert {
-    condition     = !contains(azurerm_role_definition.dspm_sql_managed_instance_scan_network[0].permissions[0].actions, "Microsoft.Network/privateDnsZones/A/write")
-    error_message = "Outpost Scan Network must not grant A record writes: the DNS zone group is the only record mechanism"
+    condition     = contains(azurerm_role_definition.dspm_sql_managed_instance_scan_network[0].permissions[0].actions, "Microsoft.Network/privateDnsZones/A/write")
+    error_message = "Outpost Scan Network keeps A record writes as a fallback to the DNS zone group"
   }
   assert {
     condition     = azurerm_role_assignment.dspm_sql_managed_instance_scan_network[0].scope == azurerm_resource_group.dspm_sql_managed_instance[0].id && azurerm_role_assignment.dspm_sql_managed_instance_scan_instance_operator[0].scope == azurerm_resource_group.dspm_sql_managed_instance[0].id

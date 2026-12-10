@@ -111,6 +111,13 @@ missing and waits for them before creating anything. Registering them yourself (
 fine and skips that wait. `Microsoft.ManagedIdentity` isn't covered: the TDE identity is created by this module at
 apply, so your Terraform must register it when vaults are listed.
 
+## Applying Azure SQL Managed Instance DSPM role changes
+
+An apply that adds or changes the SQL MI DSPM roles on an existing tenant can take hours. The azurerm provider
+waits after each role definition update and role assignment until Azure's role data has settled. On a dev tenant, a
+role assignment took about an hour and a Scan Network role update almost 4 hours. Let the apply finish. If it is
+interrupted, run the apply again.
+
 ## Turning off Azure SQL Managed Instance DSPM
 
 Upwind removes the scan managed instances in `upwind-cs-sqlmi-rg-<orgId>`, and the network around them, with the
