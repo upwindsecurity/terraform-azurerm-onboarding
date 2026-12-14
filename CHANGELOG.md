@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.33.0](https://github.com/upwindsecurity/terraform-azurerm-onboarding/compare/v1.32.0...v1.33.0) (2026-12-14)
+
+### Features
+
+* **UP-16712:** warn before emptying dspm_sql_tde_key_vault_ids deletes the scan identity in use ([#157](https://github.com/upwindsecurity/terraform-azurerm-onboarding/issues/157)) ([30e9a63](https://github.com/upwindsecurity/terraform-azurerm-onboarding/commit/30e9a630656a32aab32ed433ecef5b8d948a4823))
+
 ## [1.3.0](https://github.com/upwindsecurity/terraform-azurerm-onboarding/compare/v1.2.0...v1.3.0) (2025-08-22)
 
 ### Features
