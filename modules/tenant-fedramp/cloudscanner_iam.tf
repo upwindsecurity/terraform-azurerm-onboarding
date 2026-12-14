@@ -24,8 +24,8 @@ locals {
 
   # Actions granted by CloudScannerTargetRole: target-disk read + begin-access +
   # ACR pull. Shared between the self-hosted (outpost) worker identity and the
-  # SaaS Snapshot SP (see saas.tf) so the two paths never drift. Unlike commercial
-  # and the serverless targetRoleActions, no App Service config read (DIVERGENCE.md).
+  # SaaS Snapshot SP (see saas.tf) so the two paths never drift - mirrors
+  # targetRoleActions in the serverless shared-role-config.jsonc.
   cloudscanner_target_role_actions = [
     "Microsoft.Compute/virtualMachines/instanceView/read",
     "Microsoft.Compute/virtualMachines/read",
@@ -37,6 +37,7 @@ locals {
     "Microsoft.Compute/diskEncryptionSets/read",
     "Microsoft.Compute/disks/beginGetAccess/action",
     "Microsoft.ContainerRegistry/registries/pull/read",
+    "Microsoft.Web/sites/config/list/action"
   ]
 
   # Determine cloudscanner role assignment scopes based on include/exclude subscription parameters
