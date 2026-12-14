@@ -1,6 +1,6 @@
-# The FedRAMP onboarding identity gets no permission that reads customer secret
-# values: no Cosmos DB Account Reader Role (lists read-only keys) and no custom
-# role (App Service config list).
+# FedRAMP grants no permission that reads customer secret values: no Cosmos DB
+# Account Reader Role (lists read-only keys), no custom role and no App Service
+# config list action on any identity.
 
 mock_provider "azurerm" {
   mock_data "azurerm_subscription" {
@@ -71,6 +71,17 @@ run "self_hosted_grants_no_secret_read" {
     condition     = length(azurerm_role_definition.custom) == 0 && length(azurerm_role_assignment.custom) == 0
     error_message = "no custom role must be created in FedRAMP"
   }
+  assert {
+    condition     = length(azurerm_role_definition.target_role) > 0
+    error_message = "the target role must still be created with CloudScanner enabled"
+  }
+  assert {
+    condition = alltrue([
+      for d in azurerm_role_definition.target_role :
+      !contains([for a in flatten(d.permissions[*].actions) : lower(a)], "microsoft.web/sites/config/list/action")
+    ])
+    error_message = "the target role must not read App Service config in FedRAMP"
+  }
 }
 
 run "saas_grants_no_secret_read" {
@@ -89,5 +100,16 @@ run "saas_grants_no_secret_read" {
   assert {
     condition     = length(azurerm_role_definition.saas_fetcher_custom_role) == 0
     error_message = "the Fetcher SP must get no custom role in FedRAMP"
+  }
+  assert {
+    condition     = length(azurerm_role_definition.saas_snapshot_target_role) > 0
+    error_message = "the Snapshot SP target role must still be created in SaaS mode"
+  }
+  assert {
+    condition = alltrue([
+      for d in azurerm_role_definition.saas_snapshot_target_role :
+      !contains([for a in flatten(d.permissions[*].actions) : lower(a)], "microsoft.web/sites/config/list/action")
+    ])
+    error_message = "the Snapshot SP target role must not read App Service config in FedRAMP"
   }
 }
