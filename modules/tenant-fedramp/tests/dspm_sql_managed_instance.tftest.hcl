@@ -981,3 +981,125 @@ run "dspm_roles_grant_no_compute" {
 }
 
 # endregion
+
+# Emptying the vault list deletes the scan identity while a scan instance still uses it: warn.
+run "vault_list_emptied_with_identity_in_use_warns" {
+  command = plan
+  override_data {
+    target = data.azurerm_resources.dspm_sql_managed_instance_scan_instances
+    values = {
+      resources = [{
+        id                  = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/upwind-cs-sqlmi-rg-org_test/providers/Microsoft.Sql/managedInstances/scan-westus3"
+        name                = "scan-westus3"
+        type                = "Microsoft.Sql/managedInstances"
+        location            = "westus3"
+        resource_group_name = "upwind-cs-sqlmi-rg-org_test"
+        tags                = {}
+      }]
+    }
+  }
+  override_data {
+    target = data.azurerm_resources.dspm_sql_managed_instance_tde_identity
+    values = {
+      resources = [{
+        id                  = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/UPWIND-CS-SQLMI-RG-ORG_TEST/providers/Microsoft.ManagedIdentity/userAssignedIdentities/upwind-cs-sqlmi-scan-identity-org_test"
+        name                = "upwind-cs-sqlmi-scan-identity-org_test"
+        type                = "Microsoft.ManagedIdentity/userAssignedIdentities"
+        location            = "westus3"
+        resource_group_name = "UPWIND-CS-SQLMI-RG-ORG_TEST"
+        tags                = {}
+      }]
+    }
+  }
+  variables {
+    upwind_feature_dspm_azure_sql_managed_instance_enabled = true
+  }
+  expect_failures = [check.dspm_sql_managed_instance_tde_identity_in_use]
+}
+
+# No warning: vaults still listed, the identity never created, or no scan instance using it.
+run "vault_list_kept_does_not_warn" {
+  command = plan
+  override_data {
+    target = data.azurerm_resources.dspm_sql_managed_instance_scan_instances
+    values = {
+      resources = [{
+        id                  = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/upwind-cs-sqlmi-rg-org_test/providers/Microsoft.Sql/managedInstances/scan-westus3"
+        name                = "scan-westus3"
+        type                = "Microsoft.Sql/managedInstances"
+        location            = "westus3"
+        resource_group_name = "upwind-cs-sqlmi-rg-org_test"
+        tags                = {}
+      }]
+    }
+  }
+  override_data {
+    target = data.azurerm_resources.dspm_sql_managed_instance_tde_identity
+    values = {
+      resources = [{
+        id                  = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/upwind-cs-sqlmi-rg-org_test/providers/Microsoft.ManagedIdentity/userAssignedIdentities/upwind-cs-sqlmi-scan-identity-org_test"
+        name                = "upwind-cs-sqlmi-scan-identity-org_test"
+        type                = "Microsoft.ManagedIdentity/userAssignedIdentities"
+        location            = "westus3"
+        resource_group_name = "upwind-cs-sqlmi-rg-org_test"
+        tags                = {}
+      }]
+    }
+  }
+  variables {
+    upwind_feature_dspm_azure_sql_managed_instance_enabled = true
+    dspm_sql_tde_key_vault_ids                             = ["/subscriptions/11111111-1111-1111-1111-111111111111/resourceGroups/rg-keys/providers/Microsoft.KeyVault/vaults/kv-tde-1"]
+  }
+}
+
+run "no_identity_with_scan_instance_does_not_warn" {
+  command = plan
+  override_data {
+    target = data.azurerm_resources.dspm_sql_managed_instance_scan_instances
+    values = {
+      resources = [{
+        id                  = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/upwind-cs-sqlmi-rg-org_test/providers/Microsoft.Sql/managedInstances/scan-westus3"
+        name                = "scan-westus3"
+        type                = "Microsoft.Sql/managedInstances"
+        location            = "westus3"
+        resource_group_name = "upwind-cs-sqlmi-rg-org_test"
+        tags                = {}
+      }]
+    }
+  }
+  override_data {
+    target = data.azurerm_resources.dspm_sql_managed_instance_tde_identity
+    values = {
+      resources = []
+    }
+  }
+  variables {
+    upwind_feature_dspm_azure_sql_managed_instance_enabled = true
+  }
+}
+
+run "identity_without_scan_instance_does_not_warn" {
+  command = plan
+  override_data {
+    target = data.azurerm_resources.dspm_sql_managed_instance_scan_instances
+    values = {
+      resources = []
+    }
+  }
+  override_data {
+    target = data.azurerm_resources.dspm_sql_managed_instance_tde_identity
+    values = {
+      resources = [{
+        id                  = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/upwind-cs-sqlmi-rg-org_test/providers/Microsoft.ManagedIdentity/userAssignedIdentities/upwind-cs-sqlmi-scan-identity-org_test"
+        name                = "upwind-cs-sqlmi-scan-identity-org_test"
+        type                = "Microsoft.ManagedIdentity/userAssignedIdentities"
+        location            = "westus3"
+        resource_group_name = "upwind-cs-sqlmi-rg-org_test"
+        tags                = {}
+      }]
+    }
+  }
+  variables {
+    upwind_feature_dspm_azure_sql_managed_instance_enabled = true
+  }
+}

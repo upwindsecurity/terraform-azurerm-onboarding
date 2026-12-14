@@ -271,6 +271,32 @@ check "dspm_sql_managed_instance_offboard_first" {
   }
 }
 
+# Warn before emptying dspm_sql_tde_key_vault_ids deletes the scan identity that scan instances still use.
+# Top-level lookup for the same reason as above; filtered by name in Azure, then by the scan RG here.
+locals {
+  dspm_sql_managed_instance_tde_identity_exists = length([
+    for r in data.azurerm_resources.dspm_sql_managed_instance_tde_identity.resources : r.id
+    if lower(r.resource_group_name) == lower(local.dspm_sql_managed_instance_scan_rg_name)
+  ]) > 0
+}
+
+data "azurerm_resources" "dspm_sql_managed_instance_tde_identity" {
+  type = "Microsoft.ManagedIdentity/userAssignedIdentities"
+  name = local.dspm_sql_managed_instance_tde_identity_name
+}
+
+check "dspm_sql_managed_instance_tde_identity_in_use" {
+  assert {
+    condition = anytrue([
+      !local.dspm_sql_managed_instance_enabled,
+      local.dspm_sql_managed_instance_tde_enabled,
+      !local.dspm_sql_managed_instance_tde_identity_exists,
+      length(local.dspm_sql_managed_instance_scan_rg_instances) == 0,
+    ])
+    error_message = "dspm_sql_tde_key_vault_ids is empty, so applying deletes the scan identity ${local.dspm_sql_managed_instance_tde_identity_name}, which the scan managed instance(s) ${join(", ", local.dspm_sql_managed_instance_scan_rg_instances)} in ${local.dspm_sql_managed_instance_scan_rg_name} use as their primary identity. Worker sign-in to them then fails, and sources on customer-managed TDE keys are skipped as key_inaccessible. Keep at least one vault listed, or offboard the scanners in Upwind first, which removes the scan instances."
+  }
+}
+
 # region Resource group
 
 # Holds each region's scan instance and, unless it is in the scanner's VNet
