@@ -87,8 +87,9 @@ that have only ever used service-managed keys need nothing here.
 **Other notes.**
 
 - **Don't empty the list while scan instances use the identity.** Emptying it deletes the identity, but the scan
-  instances keep it as their primary identity, so worker sign-in to them fails until Upwind replaces it. Offboard the
-  scanners in Upwind first, or keep at least one vault listed.
+  instances keep it as their primary identity, so worker sign-in to them fails until Upwind replaces it. The plan warns
+  when an apply would do this (check `dspm_sql_managed_instance_tde_identity_in_use`, one more list call per plan).
+  Offboard the scanners in Upwind first, or keep at least one vault listed. `terraform destroy` doesn't run the check.
 - **Grant through the list only.** The identity is recreated, with a new principal, whenever the list is emptied or the
   feature (or DSPM, or CloudScanner in Outpost) is turned off and on again, which silently breaks a grant made to it
   directly.
