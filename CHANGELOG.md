@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.33.1](https://github.com/upwindsecurity/terraform-azurerm-onboarding/compare/v1.33.0...v1.33.1) (2026-12-15)
+
+### Bug Fixes
+
+* **UP-13042:** grant no secret-reading permissions in tenant-fedramp ([#160](https://github.com/upwindsecurity/terraform-azurerm-onboarding/issues/160)) ([2360ebb](https://github.com/upwindsecurity/terraform-azurerm-onboarding/commit/2360ebb4722029e48afdc96304dbf9133e26bec2))
+
 ## [1.3.0](https://github.com/upwindsecurity/terraform-azurerm-onboarding/compare/v1.2.0...v1.3.0) (2025-08-22)
 
 ### Features
