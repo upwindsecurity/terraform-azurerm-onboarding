@@ -46,3 +46,21 @@ Azure Government tenants as well as public ones. Terraform can't read the provid
 
 **Scope:** the zone locals and `azurerm_private_dns_zone.orgwide_keyvault_dns_zone` in `cloudscanner_secrets.tf`, and
 `tests/keyvault_dns_zone.tftest.hcl`.
+
+## No permission that reads customer secret values
+
+| | Commercial (`tenant`) | FedRAMP (this module) |
+| --- | --- | --- |
+| `azure_roles` default | includes `Cosmos DB Account Reader Role` | without it |
+| `azure_custom_role_permissions` default | `Microsoft.Web/sites/config/list/Action` | empty, so no custom role is created |
+| CloudScannerTargetRole actions | include `Microsoft.Web/sites/config/list/action` | without it |
+| CloudScannerAppServiceScmRole (`Microsoft.Web/sites/publish/Action`) | created with DSPM | not created |
+
+**Why:** these let Upwind read secret values: Cosmos DB read-only account keys, and App Service application settings
+and connection strings (storage keys, database connection strings), which SCM (Kudu) access also returns. The FedRAMP
+authorization states that Upwind is not granted them. Without them the App Service settings and connection string
+collectors get 403, and CloudScanner cannot scan Azure Functions, which locates the function package through the
+application settings.
+
+**Scope:** `azure_roles` and `azure_custom_role_permissions` in `variables.tf`, `cloudscanner_target_role_actions` and
+the absent SCM role in `cloudscanner_iam.tf`, and `tests/no_secret_read_roles.tftest.hcl`.

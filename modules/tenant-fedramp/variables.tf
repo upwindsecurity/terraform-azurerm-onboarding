@@ -154,7 +154,6 @@ variable "azure_roles" {
 
     # Data and storage readers
     "Key Vault Reader",
-    "Cosmos DB Account Reader Role",
     "Backup Reader",
 
     # Service-specific readers
@@ -171,11 +170,9 @@ variable "azure_custom_role_name_prefix" {
 }
 
 variable "azure_custom_role_permissions" {
-  description = "List of custom permissions that should be granted to the service principal through a custom role."
+  description = "List of custom permissions that should be granted to the service principal through a custom role. Empty by default in FedRAMP, so no custom role is created."
   type        = list(string)
-  default = [
-    "Microsoft.Web/sites/config/list/Action",
-  ]
+  default     = []
 }
 
 variable "azure_role_definition_wait_time" {
