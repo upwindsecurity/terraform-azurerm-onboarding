@@ -311,10 +311,15 @@ resource "azuread_application_password" "client_secret" {
 # fetcher_app_service_principal_object_id is supplied). The app reg itself lives
 # in Upwind's tenant, carrying the azure-auth-service federated credential; this
 # tenant only trusts its SP.
+#
+# use_existing = false (UP-17677): an SP that already exists in the tenant (admin
+# consent, another deployment, az ad sp create) fails the apply instead of being
+# adopted into this state, where terraform destroy would delete it. Pass its
+# object ID in fetcher_app_service_principal_object_id as well.
 resource "azuread_service_principal" "wif" {
   count        = local.create_wif_sp ? 1 : 0
   client_id    = var.fetcher_app_client_id
-  use_existing = true
+  use_existing = false
 
   lifecycle {
     precondition {
