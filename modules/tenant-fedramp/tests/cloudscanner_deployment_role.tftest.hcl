@@ -155,3 +155,39 @@ run "sql_mi_dspm_roles_do_not_depend_on_the_deployer_role" {
     error_message = "the Azure SQL MI DSPM resource group and role assignments must not change when the deployment role is disabled"
   }
 }
+
+# The in-tenant scaler job reads the Key Vault over its public endpoint, so a
+# restricted Key Vault would leave the customer's scanners unable to scale.
+run "disabled_rejects_key_vault_deny_traffic" {
+  command = plan
+  variables {
+    cloudscanner_deployment_role_enabled = false
+    key_vault_deny_traffic               = true
+    key_vault_ip_rules                   = ["203.0.113.10"]
+  }
+
+  expect_failures = [var.cloudscanner_deployment_role_enabled]
+}
+
+run "disabled_rejects_key_vault_private_network" {
+  command = plan
+  variables {
+    cloudscanner_deployment_role_enabled = false
+    key_vault_private_network            = true
+  }
+
+  expect_failures = [var.cloudscanner_deployment_role_enabled]
+}
+
+run "restricted_key_vault_is_still_allowed_with_the_deployer_role" {
+  command = plan
+  variables {
+    key_vault_deny_traffic = true
+    key_vault_ip_rules     = ["203.0.113.10"]
+  }
+
+  assert {
+    condition     = length(azurerm_role_definition.deployer) == 1
+    error_message = "a restricted Key Vault must stay available when Upwind deploys and scales the scanners"
+  }
+}

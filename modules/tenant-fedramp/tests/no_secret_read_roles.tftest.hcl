@@ -86,7 +86,6 @@ run "self_hosted_grants_no_secret_read" {
     condition = alltrue([
       for d in concat(
         [for r in azurerm_role_definition.deployer : r],
-        [for r in azurerm_role_definition.scaling : r],
         [for r in azurerm_role_definition.cloudscanner_worker : r],
         [for r in azurerm_role_definition.cloudscanner_scaler : r],
         [for r in azurerm_role_definition.target_role : r],
