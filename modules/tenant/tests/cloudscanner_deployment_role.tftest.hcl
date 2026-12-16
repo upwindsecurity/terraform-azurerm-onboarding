@@ -1,6 +1,7 @@
 # cloudscanner_deployment_role_enabled = false is for customers who deploy the
 # scanners themselves: the onboarding service principal loses the deployer role
-# and gets a narrow scaling role instead, and nothing else changes.
+# and nothing else changes. The scaler job in their deployment scales the
+# scanners, as the scaler identity.
 
 mock_provider "azurerm" {
   mock_data "azurerm_subscription" {
@@ -70,13 +71,6 @@ run "default_keeps_the_deployer_role" {
     )
     error_message = "the deployer role and its assignment must be created by default"
   }
-  assert {
-    condition = (
-      length(azurerm_role_definition.scaling) == 0 &&
-      length(azurerm_role_assignment.scaling) == 0
-    )
-    error_message = "the scaling role is only for a service principal without the deployer role"
-  }
 }
 
 run "disabled_drops_the_deployer_role_only" {
@@ -109,41 +103,25 @@ run "disabled_drops_the_deployer_role_only" {
   }
 }
 
-run "disabled_gives_the_service_principal_the_scaling_role" {
+# The scanners the customer deploys are scaled from inside their tenant, so the
+# scaler identity and its role must stay as they are.
+run "disabled_keeps_the_in_tenant_scaler_role" {
   command = plan
   variables {
     cloudscanner_deployment_role_enabled = false
   }
 
   assert {
-    condition     = length(azurerm_role_assignment.scaling) == 1
-    error_message = "without the deployer role the service principal needs the scaling role to scale the scanners"
-  }
-  assert {
-    condition     = azurerm_role_assignment.scaling[0].scope == "/subscriptions/00000000-0000-0000-0000-000000000000"
-    error_message = "the scaling role must be assigned on the orchestrator subscription"
-  }
-  # One action per call the scaler makes, and nothing else.
-  assert {
-    condition = toset(azurerm_role_definition.scaling[0].permissions[0].actions) == toset([
-      "Microsoft.Compute/virtualMachineScaleSets/read",
-      "Microsoft.Compute/virtualMachineScaleSets/write",
-      "Microsoft.Compute/virtualMachineScaleSets/delete/action",
-      "Microsoft.Compute/disks/delete",
-      "Microsoft.Compute/snapshots/delete",
-      "Microsoft.Compute/locations/usages/read",
-      "Microsoft.Compute/skus/read",
-      "Microsoft.Network/virtualNetworks/usages/read",
-    ])
-    error_message = "the scaling role must grant exactly what the scaler calls: resize, instance, disk and snapshot deletes, and the quota, SKU and subnet usage reads"
-  }
-  assert {
     condition     = length(azurerm_role_definition.cloudscanner_scaler[0].permissions[0].actions) == 8
-    error_message = "the older in-tenant scaler role must not change"
+    error_message = "the in-tenant scaler role must not change"
+  }
+  assert {
+    condition     = azurerm_role_assignment.cloudscanner_scaler[0].scope == "/subscriptions/00000000-0000-0000-0000-000000000000"
+    error_message = "the in-tenant scaler role must be assigned on the orchestrator subscription"
   }
 }
 
-run "no_cloudscanner_creates_neither" {
+run "no_cloudscanner_creates_no_deployer_role" {
   command = plan
   variables {
     scanner_client_id                    = ""
@@ -152,11 +130,8 @@ run "no_cloudscanner_creates_neither" {
   }
 
   assert {
-    condition = (
-      length(azurerm_role_definition.deployer) == 0 &&
-      length(azurerm_role_definition.scaling) == 0
-    )
-    error_message = "without CloudScanner there is nothing to deploy or scale"
+    condition     = length(azurerm_role_definition.deployer) == 0
+    error_message = "without CloudScanner there is nothing to deploy"
   }
 }
 
@@ -178,5 +153,41 @@ run "sql_mi_dspm_roles_do_not_depend_on_the_deployer_role" {
       length(azurerm_role_assignment.dspm_sql_managed_instance_backup_reader) == 1
     )
     error_message = "the Azure SQL MI DSPM resource group and role assignments must not change when the deployment role is disabled"
+  }
+}
+
+# The in-tenant scaler job reads the Key Vault over its public endpoint, so a
+# restricted Key Vault would leave the customer's scanners unable to scale.
+run "disabled_rejects_key_vault_deny_traffic" {
+  command = plan
+  variables {
+    cloudscanner_deployment_role_enabled = false
+    key_vault_deny_traffic               = true
+    key_vault_ip_rules                   = ["203.0.113.10"]
+  }
+
+  expect_failures = [var.cloudscanner_deployment_role_enabled]
+}
+
+run "disabled_rejects_key_vault_private_network" {
+  command = plan
+  variables {
+    cloudscanner_deployment_role_enabled = false
+    key_vault_private_network            = true
+  }
+
+  expect_failures = [var.cloudscanner_deployment_role_enabled]
+}
+
+run "restricted_key_vault_is_still_allowed_with_the_deployer_role" {
+  command = plan
+  variables {
+    key_vault_deny_traffic = true
+    key_vault_ip_rules     = ["203.0.113.10"]
+  }
+
+  assert {
+    condition     = length(azurerm_role_definition.deployer) == 1
+    error_message = "a restricted Key Vault must stay available when Upwind deploys and scales the scanners"
   }
 }

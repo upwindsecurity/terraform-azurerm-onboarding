@@ -210,9 +210,14 @@ variable "azure_cloudscanner_location" {
 }
 
 variable "cloudscanner_deployment_role_enabled" {
-  description = "Set to false when you deploy the CloudScanners yourself instead of letting Upwind deploy them. The CloudScannerDeploymentRole and its assignment to the onboarding service principal are then not created, so Upwind cannot create, update or remove scanner infrastructure in the orchestrator subscription; the shared CloudScanner resources (resource group, Key Vault, identities, worker, scaler and target roles) are unchanged. The service principal gets a narrow CloudScannerScalingRole instead (resize the scanner scale sets, remove finished instances, leftover disks and snapshots, read quota and subnet usage), so Upwind can still scale the scanners you deploy. Ask Upwind to set your organization to manual scanner deployment before applying with false. Switching an existing tenant from true to false takes away Upwind's rights to update or remove the scanners it already deployed, including during offboarding, so have those scanners removed in Upwind first. Ignored when CloudScanner is not enabled or saas_enabled is true."
+  description = "Set to false when you deploy the CloudScanners yourself instead of letting Upwind deploy them. The CloudScannerDeploymentRole and its assignment to the onboarding service principal are then not created, so Upwind cannot create, update or remove scanner infrastructure in the orchestrator subscription; the shared CloudScanner resources (resource group, Key Vault, identities, worker, scaler and target roles) are unchanged. Upwind then cannot scale them either: the scaler job that ships in the scanner deployment does, running in your tenant as the scaler identity this module creates. That job reads the Key Vault over its public endpoint, so false cannot be combined with key_vault_deny_traffic or key_vault_private_network. Ask Upwind to set your organization to manual scanner deployment before applying with false. Switching an existing tenant from true to false takes away Upwind's rights to update or remove the scanners it already deployed, including during offboarding, so have those scanners removed in Upwind first. Ignored when CloudScanner is not enabled or saas_enabled is true."
   type        = bool
   default     = true
+
+  validation {
+    condition     = var.cloudscanner_deployment_role_enabled || var.saas_enabled || !(var.key_vault_deny_traffic || var.key_vault_private_network)
+    error_message = "cloudscanner_deployment_role_enabled = false cannot be combined with key_vault_deny_traffic or key_vault_private_network. The scanners you deploy are scaled by a job in your tenant that reads the Key Vault over its public endpoint, so with a restricted Key Vault they would never scale."
+  }
 }
 
 variable "disable_function_scanning" {
