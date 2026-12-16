@@ -64,3 +64,22 @@ application settings.
 
 **Scope:** `azure_roles` and `azure_custom_role_permissions` in `variables.tf`, `cloudscanner_target_role_actions` and
 the absent SCM role in `cloudscanner_iam.tf`, and `tests/no_secret_read_roles.tftest.hcl`.
+
+## Workload identity federation only
+
+| | Commercial (`tenant`) | FedRAMP (this module) |
+| --- | --- | --- |
+| Self-hosted sign-in | WIF when a Fetcher app is given, otherwise a client secret | WIF only; `fetcher_app_client_id` or `fetcher_app_service_principal_object_id` is required |
+| Existing app registration (`azure_application_client_id`, `azure_application_client_secret`, `azure_application_service_principal_object_id`) | supported | removed |
+| Module-created app registration and client secret (`azure_application_name_prefix`, `azure_application_owners`, `azure_application_msgraph_roles`) | created when no Fetcher app or existing app is given | removed |
+| Upwind API calls (`upwind_client_id`, `upwind_client_secret`, `create_organizational_credentials`; token request and organizational credential lookup and submission) | made in the client-secret flow | removed |
+| `use_workload_identity_federation` | `false` selects the client-secret flow | only `true` is accepted |
+| Outputs `azure_application_name`, `azure_application_client_secret`, `organizational_credentials`, `pending_tenant` | present | removed |
+
+**Why:** the FedRAMP platform allows Azure workload identity federation only and refuses client secrets
+(`UPWIND_AZURE_WIF_ONLY`): validate-tenant rejects a request that carries one, so these paths could only create a
+secret in the customer's tenant and Terraform state, send it to Upwind and then fail.
+
+**Scope:** `auth.tf`, the app registration, service principal, client secret and Upwind API resources in `main.tf`,
+the variables above in `variables.tf`, the outputs above in `outputs.tf`, the `http` and `random` providers in
+`versions.tf`, and `tests/wif_only.tftest.hcl`.

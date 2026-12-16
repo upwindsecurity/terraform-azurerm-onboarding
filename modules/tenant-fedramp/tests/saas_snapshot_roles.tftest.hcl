@@ -26,9 +26,7 @@ mock_provider "azuread" {
   }
 }
 
-mock_provider "random" {}
 mock_provider "time" {}
-mock_provider "http" {}
 mock_provider "null" {}
 
 variables {

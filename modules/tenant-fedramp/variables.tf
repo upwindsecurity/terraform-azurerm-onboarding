@@ -5,29 +5,6 @@ variable "upwind_organization_id" {
   type        = string
 }
 
-variable "upwind_client_id" {
-  description = "The client ID used for authentication with the Upwind Authorization Service. Required for legacy client-secret onboarding; not used when saas_enabled or use_workload_identity_federation is true (both are secretless and make no Upwind API call)."
-  type        = string
-  default     = ""
-
-  validation {
-    condition     = var.saas_enabled || var.use_workload_identity_federation || var.upwind_client_id != ""
-    error_message = "upwind_client_id must be provided and cannot be empty for legacy client-secret onboarding (not required when saas_enabled or use_workload_identity_federation is true)."
-  }
-}
-
-variable "upwind_client_secret" {
-  description = "The client secret for authentication with the Upwind Authorization Service. Required for legacy client-secret onboarding; not used when saas_enabled or use_workload_identity_federation is true."
-  type        = string
-  sensitive   = true
-  default     = ""
-
-  validation {
-    condition     = var.saas_enabled || var.use_workload_identity_federation || var.upwind_client_secret != ""
-    error_message = "upwind_client_secret must be provided and cannot be empty for legacy client-secret onboarding (not required when saas_enabled or use_workload_identity_federation is true)."
-  }
-}
-
 variable "scanner_client_id" {
   description = "The client ID used for authentication with the Upwind CloudScanner Service."
   type        = string
@@ -78,68 +55,6 @@ variable "azure_management_group_ids" {
     condition     = var.azure_tenant_id != "" || length(var.azure_management_group_ids) > 0
     error_message = "Either azure_tenant_id or at least one azure_management_group_ids must be provided to determine the scope of role assignments."
   }
-}
-
-variable "azure_application_client_id" {
-  description = "Optional client ID of an existing Azure AD application. If provided, the module will use this existing application instead of creating a new one. Mutually exclusive with azure_application_name_prefix. MSGraph permissions need to be configured manually for the existing application. Note: for a multi-tenant application registered in a different tenant, a service principal for the application must already exist in the tenant being onboarded (e.g. created via `az ad sp create --id <client_id>` or via admin consent at <https://login.microsoftonline.com/{tenant_id}/adminconsent?client_id={app_id}>) before running this module. In the multi-tenant case you must also set azure_application_service_principal_object_id — otherwise the data-source lookup of the application object fails at plan time, because the app registration lives in the home tenant and is not visible to the runner."
-  type        = string
-  default     = null
-
-  validation {
-    condition     = var.azure_application_client_id == null || can(regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$", var.azure_application_client_id))
-    error_message = "The azure_application_client_id must be a valid GUID format."
-  }
-}
-
-variable "azure_application_client_secret" {
-  description = "Client secret for the existing Azure AD application. Required when azure_application_client_id is provided and organizational credentials will be created. Should be managed externally (e.g., Azure Portal, CLI, or separate automation)."
-  type        = string
-  default     = null
-  sensitive   = true
-  validation {
-    condition     = var.azure_application_client_id == null || (var.azure_application_client_secret != null && var.azure_application_client_secret != "")
-    error_message = "The azure_application_client_secret must be provided and non-empty when azure_application_client_id is specified."
-  }
-  validation {
-    condition     = var.azure_application_client_secret == null || !can(regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$", var.azure_application_client_secret))
-    error_message = "The azure_application_client_secret appears to be a GUID, which is the secret ID rather than the secret value. Use the actual secret value from the Azure Portal (Certificates & secrets > Value column), not the Secret ID."
-  }
-}
-
-variable "azure_application_service_principal_object_id" {
-  description = "The service principal object ID of the existing Azure AD application. Optional, if provided the module will skip looking up the service principal object ID. Useful if graph permissions cannot be configured for the TF runner App Registration. Required when onboarding via a multi-tenant application registered in a different tenant: the app registration is not visible in the tenant being onboarded, so the data-source lookup of the application would fail at plan time — supplying the SP object ID directly bypasses that lookup. Should be managed externally (e.g., Azure Portal, CLI, or separate automation)."
-  type        = string
-  default     = null
-
-  validation {
-    condition     = var.azure_application_service_principal_object_id == null || can(regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$", var.azure_application_service_principal_object_id))
-    error_message = "The azure_application_service_principal_object_id must be a valid GUID format."
-  }
-}
-
-variable "azure_application_name_prefix" {
-  description = "The prefix used for the name of the Azure AD application. The prefix used for the name of the Azure AD application. Only used when creating a new application (when azure_application_client_id is not provided)."
-  type        = string
-  default     = "upwindsecurity"
-}
-
-variable "azure_application_owners" {
-  description = "List of user IDs that will be set as owners of the Azure application. Each ID should be in the form of a GUID. If this list is left empty, the owner defaults to the authenticated principal. Only used when creating a new application (when azure_application_client_id is not provided)."
-  type        = list(string)
-  default     = []
-}
-
-variable "azure_application_msgraph_roles" {
-  description = "List of Microsoft Graph API roles that should be granted to the Azure AD application. These permissions are required for platform functionality and will be applied to both new and existing applications."
-  type        = list(string)
-  default = [
-    "User.Read.All",
-    "Group.Read.All",
-    "RoleManagement.Read.All",
-    "Directory.Read.All",
-    "Policy.Read.All",
-    "UserAuthenticationMethod.Read.All",
-  ]
 }
 
 variable "azure_roles" {
@@ -364,12 +279,6 @@ variable "skip_app_service_provider_registration" {
   default     = false
 }
 
-variable "create_organizational_credentials" {
-  description = "Set to false to skip sending organizational credentials to Upwind. The default value for this variable should be set to true for onboarding deployments using 'terraform init && terraform apply' and set to false when offboarding using 'terraform destroy'. It is essential that it is reset appropriately for subsequent deploy / destroy attempts."
-  type        = bool
-  default     = true
-}
-
 # region saas
 
 variable "saas_enabled" {
@@ -378,10 +287,16 @@ variable "saas_enabled" {
   default     = false
 }
 
+# tflint-ignore: terraform_unused_declarations
 variable "use_workload_identity_federation" {
-  description = "Self-hosted (outpost) mode: authenticate via workload identity federation instead of a client secret (UP-3278). When true (the default), the module uses WIF ONLY IF a WIF identity is available - i.e. fetcher_app_client_id or fetcher_app_service_principal_object_id is set, which happens when the org has azure-auth-service enabled and the Upwind console has surfaced the Fetcher app. In WIF mode no app registration or client secret is created in this tenant and no credentials are submitted to Upwind; instead the service principal of the org's Upwind-minted WIF app registration (the same Fetcher app the SaaS mode consents) is materialized here and granted the self-hosted role set. AUTO-FALLBACK: if no fetcher_* input is provided (org WITHOUT azure auth service, or an existing client-secret deployment), the module keeps the legacy client-secret flow instead of failing - so those customers can still onboard. Set false to pin the legacy client-secret flow explicitly regardless of fetcher_* inputs. Ignored when saas_enabled is true."
+  description = "Self-hosted mode always uses workload identity federation in FedRAMP: the service principal of the org's Upwind-minted Fetcher (WIF) app registration is materialized in this tenant and granted the self-hosted role set, and no app registration, client secret or credential is created or sent to Upwind. Kept so configurations that set it to true still apply; false is rejected. Ignored when saas_enabled is true."
   type        = bool
   default     = true
+
+  validation {
+    condition     = var.use_workload_identity_federation
+    error_message = "FedRAMP onboarding allows workload identity federation only: client-secret onboarding is not supported. Remove use_workload_identity_federation or set it to true."
+  }
 }
 
 variable "snapshot_app_client_id" {
@@ -396,13 +311,18 @@ variable "snapshot_app_client_id" {
 }
 
 variable "fetcher_app_client_id" {
-  description = "Client ID of the org's Upwind-minted multi-tenant Fetcher (WIF) app registration, shown in the Upwind console. SaaS mode: its service principal is materialized in the customer tenant and granted, at the tenant-root management group, the outpost app-registration role set: the built-in read roles (var.azure_roles) + a custom role (var.azure_custom_role_permissions). WIF mode: the same service principal is materialized and granted the full self-hosted role set instead. Required when saas_enabled or use_workload_identity_federation is true, unless fetcher_app_service_principal_object_id is provided."
+  description = "Client ID of the org's Upwind-minted multi-tenant Fetcher (WIF) app registration, shown in the Upwind console. Self-hosted mode: its service principal is materialized in the customer tenant and granted the self-hosted role set. SaaS mode: the same service principal is granted, at the tenant-root management group, the built-in read roles (var.azure_roles) + a custom role (var.azure_custom_role_permissions). Required unless fetcher_app_service_principal_object_id is provided."
   type        = string
   default     = ""
 
   validation {
     condition     = var.fetcher_app_client_id == "" || can(regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$", var.fetcher_app_client_id))
     error_message = "The fetcher_app_client_id must be a valid GUID format."
+  }
+
+  validation {
+    condition     = var.saas_enabled || var.fetcher_app_client_id != "" || var.fetcher_app_service_principal_object_id != ""
+    error_message = "FedRAMP onboarding requires workload identity federation: set fetcher_app_client_id (shown in the Upwind console after adding the Azure organization), or fetcher_app_service_principal_object_id for a service principal created beforehand."
   }
 }
 
@@ -418,7 +338,7 @@ variable "snapshot_app_service_principal_object_id" {
 }
 
 variable "fetcher_app_service_principal_object_id" {
-  description = "SaaS or WIF mode (optional): object ID of an existing service principal for the org's Fetcher (WIF) app registration in the customer tenant. Provide this when the SP has already been created out-of-band (e.g. via admin consent / `az ad sp create`) and the Terraform runner lacks Microsoft Graph permissions to create it. When set, the module skips creating the service principal and assigns roles to this object ID directly; fetcher_app_client_id is then not required."
+  description = "Optional: object ID of an existing service principal for the org's Fetcher (WIF) app registration in the customer tenant. Provide this when the SP has already been created out-of-band (e.g. via admin consent / `az ad sp create`) and the Terraform runner lacks Microsoft Graph permissions to create it. When set, the module skips creating the service principal and assigns roles to this object ID directly; fetcher_app_client_id is then not required."
   type        = string
   default     = ""
 
