@@ -26,42 +26,18 @@ mock_provider "azuread" {
       tenant_id = "00000000-0000-0000-0000-000000000002"
     }
   }
-  mock_data "azuread_application_published_app_ids" {
-    defaults = {
-      result = { MicrosoftGraph = "00000003-0000-0000-c000-000000000000" }
-    }
-  }
 }
-mock_provider "random" {}
 mock_provider "time" {}
 mock_provider "null" {}
-mock_provider "http" {
-  mock_data "http" {
-    defaults = {
-      status_code   = 200
-      response_body = "{\"access_token\":\"test-token\"}"
-    }
-  }
-}
-
-override_data {
-  target = data.http.upwind_get_organizational_credentials_request
-  values = {
-    status_code   = 200
-    response_body = "[]"
-  }
-}
 
 # Outpost with CloudScanner enabled; each run turns the feature on or off.
 variables {
   upwind_organization_id             = "org_test"
-  upwind_client_id                   = "client"
-  upwind_client_secret               = "secret"
   scanner_client_id                  = "scanner"
   scanner_client_secret              = "scanner-secret"
   azure_orchestrator_subscription_id = "00000000-0000-0000-0000-000000000000"
   azure_tenant_id                    = "00000000-0000-0000-0000-000000000002"
-  azure_application_msgraph_roles    = []
+  fetcher_app_client_id              = "00000000-0000-0000-0000-0000000000f0"
 }
 
 run "disabled_by_default_creates_nothing" {
@@ -91,9 +67,7 @@ run "disabled_by_default_creates_nothing" {
 run "outpost_roles_go_to_onboarding_service_principal" {
   command = plan
   variables {
-    azure_application_client_id                            = "00000000-0000-0000-0000-0000000000c1"
-    azure_application_client_secret                        = "existing-app-secret-value"
-    azure_application_service_principal_object_id          = "00000000-0000-0000-0000-0000000000c2"
+    fetcher_app_service_principal_object_id                = "00000000-0000-0000-0000-0000000000c2"
     upwind_feature_dspm_azure_sql_managed_instance_enabled = true
   }
 
@@ -117,9 +91,7 @@ run "outpost_roles_go_to_onboarding_service_principal" {
 run "outpost_reads_the_worker_identity_only" {
   command = plan
   variables {
-    azure_application_client_id                            = "00000000-0000-0000-0000-0000000000c1"
-    azure_application_client_secret                        = "existing-app-secret-value"
-    azure_application_service_principal_object_id          = "00000000-0000-0000-0000-0000000000c2"
+    fetcher_app_service_principal_object_id                = "00000000-0000-0000-0000-0000000000c2"
     upwind_feature_dspm_azure_sql_managed_instance_enabled = true
   }
   # The identity's ID is only known after apply; pin it (and the IDs the worker's
@@ -496,9 +468,7 @@ run "legacy_dspm_opt_out_wins" {
 run "backup_reader_defaults_to_the_cloudscanner_scopes" {
   command = plan
   variables {
-    azure_application_client_id                            = "00000000-0000-0000-0000-0000000000c1"
-    azure_application_client_secret                        = "existing-app-secret-value"
-    azure_application_service_principal_object_id          = "00000000-0000-0000-0000-0000000000c2"
+    fetcher_app_service_principal_object_id                = "00000000-0000-0000-0000-0000000000c2"
     upwind_feature_dspm_azure_sql_managed_instance_enabled = true
   }
 
@@ -545,9 +515,7 @@ run "backup_reader_follows_included_subscriptions" {
 run "backup_reader_allowlist_is_per_instance" {
   command = plan
   variables {
-    azure_application_client_id                            = "00000000-0000-0000-0000-0000000000c1"
-    azure_application_client_secret                        = "existing-app-secret-value"
-    azure_application_service_principal_object_id          = "00000000-0000-0000-0000-0000000000c2"
+    fetcher_app_service_principal_object_id                = "00000000-0000-0000-0000-0000000000c2"
     upwind_feature_dspm_azure_sql_managed_instance_enabled = true
     dspm_sql_managed_instances = [
       "/subscriptions/11111111-1111-1111-1111-111111111111/resourceGroups/rg-data/providers/Microsoft.Sql/managedInstances/sales-mi",
@@ -583,9 +551,7 @@ run "backup_reader_allowlist_is_per_instance" {
 run "backup_reader_allowlist_role_id_and_case" {
   command = plan
   variables {
-    azure_application_client_id                            = "00000000-0000-0000-0000-0000000000c1"
-    azure_application_client_secret                        = "existing-app-secret-value"
-    azure_application_service_principal_object_id          = "00000000-0000-0000-0000-0000000000c2"
+    fetcher_app_service_principal_object_id                = "00000000-0000-0000-0000-0000000000c2"
     upwind_feature_dspm_azure_sql_managed_instance_enabled = true
     dspm_sql_managed_instances = [
       "/subscriptions/AAAAAAAA-1111-1111-1111-111111111111/resourceGroups/rg-data/providers/Microsoft.Sql/managedInstances/sales-mi",

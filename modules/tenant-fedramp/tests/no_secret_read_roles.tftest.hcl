@@ -23,41 +23,17 @@ mock_provider "azuread" {
       tenant_id = "00000000-0000-0000-0000-000000000002"
     }
   }
-  mock_data "azuread_application_published_app_ids" {
-    defaults = {
-      result = { MicrosoftGraph = "00000003-0000-0000-c000-000000000000" }
-    }
-  }
 }
-mock_provider "random" {}
 mock_provider "time" {}
 mock_provider "null" {}
-mock_provider "http" {
-  mock_data "http" {
-    defaults = {
-      status_code   = 200
-      response_body = "{\"access_token\":\"test-token\"}"
-    }
-  }
-}
-
-override_data {
-  target = data.http.upwind_get_organizational_credentials_request
-  values = {
-    status_code   = 200
-    response_body = "[]"
-  }
-}
 
 variables {
   upwind_organization_id             = "org_test"
-  upwind_client_id                   = "client"
-  upwind_client_secret               = "secret"
   scanner_client_id                  = "scanner"
   scanner_client_secret              = "scanner-secret"
   azure_orchestrator_subscription_id = "00000000-0000-0000-0000-000000000000"
   azure_tenant_id                    = "00000000-0000-0000-0000-000000000002"
-  azure_application_msgraph_roles    = []
+  fetcher_app_client_id              = "00000000-0000-0000-0000-0000000000f0"
 }
 
 run "self_hosted_grants_no_secret_read" {
