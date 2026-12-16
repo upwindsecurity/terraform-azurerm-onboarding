@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.33.2](https://github.com/upwindsecurity/terraform-azurerm-onboarding/compare/v1.33.1...v1.33.2) (2026-12-16)
+
+### Bug Fixes
+
+* **UP-17293:** drop the scaling role when the deployment role is disabled ([#159](https://github.com/upwindsecurity/terraform-azurerm-onboarding/issues/159)) ([cc6b553](https://github.com/upwindsecurity/terraform-azurerm-onboarding/commit/cc6b5532b9a4b80d6093dc8edd0455a8f809e40c))
+
 ## [1.3.0](https://github.com/upwindsecurity/terraform-azurerm-onboarding/compare/v1.2.0...v1.3.0) (2025-08-22)
 
 ### Features
