@@ -24,8 +24,8 @@ locals {
 
   # Actions granted by CloudScannerTargetRole: target-disk read + begin-access +
   # ACR pull. Shared between the self-hosted (outpost) worker identity and the
-  # SaaS Snapshot SP (see saas.tf) so the two paths never drift - mirrors
-  # targetRoleActions in the serverless shared-role-config.jsonc.
+  # SaaS Snapshot SP (see saas.tf) so the two paths never drift. Unlike commercial
+  # and the serverless targetRoleActions, no App Service config read (DIVERGENCE.md).
   cloudscanner_target_role_actions = [
     "Microsoft.Compute/virtualMachines/instanceView/read",
     "Microsoft.Compute/virtualMachines/read",
@@ -37,7 +37,6 @@ locals {
     "Microsoft.Compute/diskEncryptionSets/read",
     "Microsoft.Compute/disks/beginGetAccess/action",
     "Microsoft.ContainerRegistry/registries/pull/read",
-    "Microsoft.Web/sites/config/list/action"
   ]
 
   # Determine cloudscanner role assignment scopes based on include/exclude subscription parameters
@@ -190,39 +189,7 @@ resource "azurerm_role_assignment" "storage_file_reader" {
   scope                = each.value
 }
 
-# Assign a least-privilege App Service SCM bearer role to the worker identity.
-# Gated on local.dspm_enabled like every other function-scanning-adjacent grant in this
-# file: previously this keyed on !disable_function_scanning alone, so opting out via
-# upwind_feature_dspm_enabled=false left an orphaned SCM role behind with all of its
-# related grants absent (UP-6873).
-resource "azurerm_role_definition" "app_service_scm_bearer_reader" {
-  for_each = (local.cloudscanner_enabled && local.dspm_enabled) ? toset(local.cloudscanner_scopes) : []
-
-  name        = "CloudScannerAppServiceScmRole-${local.resource_suffix}-${split("/", each.value)[length(split("/", each.value)) - 1]}"
-  description = "Role for CloudScanner workers to read App Service metadata and access SCM with bearer authentication in this scope"
-  scope       = each.value
-
-  permissions {
-    actions = [
-      "Microsoft.Web/sites/read",
-      "Microsoft.Web/sites/publish/Action"
-    ]
-  }
-}
-
-resource "time_sleep" "app_service_scm_bearer_reader_role_definition_wait" {
-  count           = (local.cloudscanner_enabled && local.dspm_enabled) ? 1 : 0
-  depends_on      = [azurerm_role_definition.app_service_scm_bearer_reader]
-  create_duration = var.azure_role_definition_wait_time
-}
-
-resource "azurerm_role_assignment" "app_service_scm_bearer_reader" {
-  for_each           = resource.azurerm_role_definition.app_service_scm_bearer_reader
-  role_definition_id = each.value.role_definition_resource_id
-  principal_id       = azurerm_user_assigned_identity.worker_user_assigned_identity[0].principal_id
-  scope              = each.value.scope
-  depends_on         = [time_sleep.app_service_scm_bearer_reader_role_definition_wait[0]]
-}
+# No App Service SCM bearer role: SCM access reads app settings and files (DIVERGENCE.md).
 
 # endregion
 
