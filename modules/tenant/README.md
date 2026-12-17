@@ -161,14 +161,32 @@ then only fills the `azure_application_client_id` output. Without the object ID 
 the service principal already exists and must be imported. Don't import it: an imported service principal is deleted
 by `terraform destroy`, and every deployment that relies on it loses access.
 
-Earlier versions of the module took over an existing service principal without a warning. The first plan after
-upgrading shows an in-place update of `azuread_service_principal.wif[0]` (`use_existing` from `true` to `false`); the
-apply writes the service principal's current settings back unchanged. If the service principal in that state existed before the deployment, or another deployment
-uses it, remove it from the state before you run `terraform destroy`:
+### Upgrading: check for a service principal the module took over
+
+Earlier versions of the module took over an existing service principal without a warning, and `terraform destroy`
+still deletes a service principal that is in the state. Upgrading doesn't change that, so check before you remove a
+WIF deployment.
+
+If the state holds the service principal (`terraform state list` shows
+`module.<module name>.azuread_service_principal.wif[0]`), compare when it was created with when you first applied the
+deployment:
+
+```sh
+az ad sp show --id <fetcher_app_client_id> --query createdDateTime -o tsv
+```
+
+If the service principal is older than the deployment, or another deployment uses it, remove it from the state
+before you run `terraform destroy`. Then set `fetcher_app_service_principal_object_id` to its object ID before the
+next apply, or the apply fails because the service principal already exists:
 
 ```sh
 terraform state rm 'module.<module name>.azuread_service_principal.wif[0]'
 ```
+
+If the deployment created the service principal, leave it in the state: `terraform destroy` removes it, as it should.
+
+The first plan after upgrading shows an in-place update of `azuread_service_principal.wif[0]` (`use_existing` from
+`true` to `false`). The apply writes the service principal's current settings back unchanged.
 
 <!-- BEGIN_TF_DOCS -->
 
