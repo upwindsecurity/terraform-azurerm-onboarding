@@ -152,6 +152,55 @@ azurerm provider before applying, so Terraform deletes the resource group with e
 included. Azure holds a managed instance subnet for up to about 90 minutes after the last instance in it is removed,
 so the resource group delete may need a retry.
 
+## Workload identity federation: a Fetcher service principal that already exists
+
+In WIF mode the module creates the service principal of the org's Fetcher app registration in your tenant, from
+`fetcher_app_client_id`. When that service principal already exists, also pass its object ID. It exists when:
+
+- an earlier deployment for the same Upwind org created it: re-onboarding reuses the same Fetcher app registration, so
+  this applies to a re-run with fresh state, or a tenant that was removed and onboarded again;
+- the tenant was onboarded in SaaS mode before: SaaS consents the same app;
+- an admin consented to the app, or someone ran `az ad sp create`.
+
+Keep `fetcher_app_client_id` as it is, and look up the object ID:
+
+```sh
+az ad sp show --id <fetcher_app_client_id> --query id -o tsv
+```
+
+Set the result as `fetcher_app_service_principal_object_id`. When it is set, the module doesn't create or manage the
+service principal: it only assigns roles to it, so `terraform destroy` leaves it in place. `fetcher_app_client_id`
+then only fills the `azure_application_client_id` output. Without the object ID the apply fails, with an error that
+the service principal already exists and must be imported. **Don't import it.** An imported service principal is deleted
+by `terraform destroy`, and every deployment that relies on it loses access.
+
+### Upgrading: check for a service principal the module took over
+
+Earlier versions of the module took over an existing service principal without a warning, and `terraform destroy`
+still deletes a service principal that is in the state. Upgrading doesn't change that, so check before you remove a
+WIF deployment.
+
+If the state holds the service principal (`terraform state list` shows
+`module.<module name>.azuread_service_principal.wif[0]`), compare when it was created with when you first applied the
+deployment:
+
+```sh
+az ad sp show --id <fetcher_app_client_id> --query createdDateTime -o tsv
+```
+
+If the service principal is older than the deployment, or another deployment uses it, remove it from the state
+before you run `terraform destroy`. Then set `fetcher_app_service_principal_object_id` to its object ID before the
+next apply, or the apply fails because the service principal already exists:
+
+```sh
+terraform state rm 'module.<module name>.azuread_service_principal.wif[0]'
+```
+
+If the deployment created the service principal, leave it in the state: `terraform destroy` removes it, as it should.
+
+The first plan after upgrading shows an in-place update of `azuread_service_principal.wif[0]` (`use_existing` from
+`true` to `false`). The apply writes the service principal's current settings back unchanged.
+
 <!-- BEGIN_TF_DOCS -->
 
 ## Requirements
@@ -297,7 +346,7 @@ No modules.
 | <a name="input_dspm_sql_tde_key_vault_ids"></a> [dspm\_sql\_tde\_key\_vault\_ids](#input\_dspm\_sql\_tde\_key\_vault\_ids) | Azure SQL MI DSPM, customer-managed TDE keys: ARM resource IDs of the Key Vaults holding the source managed instances' TDE keys, e.g. ["/subscriptions/{sub-id}/resourceGroups/{rg}/providers/Microsoft.KeyVault/vaults/{name}"]. When the list isn't empty, a user-assigned identity for the scan instances (upwind-cs-sqlmi-scan-identity-<orgId>, in upwind-cs-sqlmi-rg-<orgId>) is created and gets the built-in Key Vault Crypto Service Encryption User role on each vault; leave it empty if all sources use service-managed keys. Sources whose keys Upwind can't use are skipped and reported as key\_inaccessible. Which vaults to list, and the requirements on them (RBAC permission model, firewall, resource locks, rights to apply), are in the module README under "customer-managed TDE keys". Pass IDs known at plan time (built from names), not attributes of a vault created in the same apply. Only used when upwind\_feature\_dspm\_azure\_sql\_managed\_instance\_enabled is in effect. | `list(string)` | `[]` | no |
 | <a name="input_dspm_storage_accounts"></a> [dspm\_storage\_accounts](#input\_dspm\_storage\_accounts) | Optional list of storage account resource IDs to scope the DSPM data-plane grants (Storage Blob Data Reader / Storage File Data Privileged Reader) to. When set, the grants are assigned only on these accounts instead of every cloudscanner scope; storage accounts created later are invisible to DSPM and to Azure Function scanning's AAD fallback until the list is refreshed and re-applied. An EMPTY list is treated as unset and falls back to the broad scopes - to remove the grants entirely use upwind\_feature\_dspm\_enabled = false. Use scripts/list-function-storage-accounts.sh to discover candidates. Replaces the deprecated function\_storage\_accounts (this variable wins when both are set). Example: ["/subscriptions/{sub-id}/resourceGroups/{rg}/providers/Microsoft.Storage/storageAccounts/{name}"] | `list(string)` | `null` | no |
 | <a name="input_fetcher_app_client_id"></a> [fetcher\_app\_client\_id](#input\_fetcher\_app\_client\_id) | Client ID of the org's Upwind-minted multi-tenant Fetcher (WIF) app registration, shown in the Upwind console. SaaS mode: its service principal is materialized in the customer tenant and granted, at the tenant-root management group, the outpost app-registration role set: the built-in read roles (var.azure\_roles) + a custom role (var.azure\_custom\_role\_permissions). WIF mode: the same service principal is materialized and granted the full self-hosted role set instead. Required when saas\_enabled or use\_workload\_identity\_federation is true, unless fetcher\_app\_service\_principal\_object\_id is provided. | `string` | `""` | no |
-| <a name="input_fetcher_app_service_principal_object_id"></a> [fetcher\_app\_service\_principal\_object\_id](#input\_fetcher\_app\_service\_principal\_object\_id) | SaaS or WIF mode (optional): object ID of an existing service principal for the org's Fetcher (WIF) app registration in the customer tenant. Provide this when the SP has already been created out-of-band (e.g. via admin consent / `az ad sp create`) and the Terraform runner lacks Microsoft Graph permissions to create it. When set, the module skips creating the service principal and assigns roles to this object ID directly; fetcher\_app\_client\_id is then not required. | `string` | `""` | no |
+| <a name="input_fetcher_app_service_principal_object_id"></a> [fetcher\_app\_service\_principal\_object\_id](#input\_fetcher\_app\_service\_principal\_object\_id) | SaaS or WIF mode (optional): object ID of an existing service principal for the org's Fetcher (WIF) app registration in the customer tenant. Provide this when the SP has already been created out-of-band (e.g. via admin consent / `az ad sp create`) and the Terraform runner lacks Microsoft Graph permissions to create it. When set, the module skips creating the service principal and assigns roles to this object ID directly; fetcher\_app\_client\_id is then not required. WIF mode: required when the SP already exists in the tenant (for example after admin consent or from another deployment). Without it the apply fails with an already-exists error rather than taking over an SP that terraform destroy would then delete. | `string` | `""` | no |
 | <a name="input_function_storage_accounts"></a> [function\_storage\_accounts](#input\_function\_storage\_accounts) | DEPRECATED: renamed to dspm\_storage\_accounts, which takes precedence when set - this name survives for backwards compatibility only. The list scopes the DSPM-gated data-plane grants (Storage Blob Data Reader / Storage File Data Privileged Reader), so it constrains BOTH DSPM's visibility AND Azure Function scanning's AAD fallback - not just function scanning, as this name suggests. | `list(string)` | `[]` | no |
 | <a name="input_key_vault_deny_traffic"></a> [key\_vault\_deny\_traffic](#input\_key\_vault\_deny\_traffic) | Whether to deny traffic to the Key Vault using network ACLs. When true, only trusted Azure services and allowed IPs can access the vault. | `bool` | `false` | no |
 | <a name="input_key_vault_ip_rules"></a> [key\_vault\_ip\_rules](#input\_key\_vault\_ip\_rules) | One or more IP Addresses, or CIDR Blocks which should be able to access the Key Vault. This is only relevant if key\_vault\_deny\_traffic is set to true. | `list(string)` | `[]` | no |

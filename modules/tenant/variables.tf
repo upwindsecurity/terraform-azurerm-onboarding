@@ -436,7 +436,7 @@ variable "snapshot_app_service_principal_object_id" {
 }
 
 variable "fetcher_app_service_principal_object_id" {
-  description = "SaaS or WIF mode (optional): object ID of an existing service principal for the org's Fetcher (WIF) app registration in the customer tenant. Provide this when the SP has already been created out-of-band (e.g. via admin consent / `az ad sp create`) and the Terraform runner lacks Microsoft Graph permissions to create it. When set, the module skips creating the service principal and assigns roles to this object ID directly; fetcher_app_client_id is then not required."
+  description = "SaaS or WIF mode (optional): object ID of an existing service principal for the org's Fetcher (WIF) app registration in the customer tenant. Provide this when the SP has already been created out-of-band (e.g. via admin consent / `az ad sp create`) and the Terraform runner lacks Microsoft Graph permissions to create it. When set, the module skips creating the service principal and assigns roles to this object ID directly; fetcher_app_client_id is then not required. WIF mode: required when the SP already exists in the tenant (for example after admin consent or from another deployment). Without it the apply fails with an already-exists error rather than taking over an SP that terraform destroy would then delete."
   type        = string
   default     = ""
 
