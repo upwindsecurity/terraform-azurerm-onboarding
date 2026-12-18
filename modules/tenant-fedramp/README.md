@@ -155,8 +155,14 @@ so the resource group delete may need a retry.
 ## Workload identity federation: a Fetcher service principal that already exists
 
 In WIF mode the module creates the service principal of the org's Fetcher app registration in your tenant, from
-`fetcher_app_client_id`. When that service principal already exists (an admin consented to the app, another deployment
-created it, or someone ran `az ad sp create`), also pass its object ID. Keep `fetcher_app_client_id` as it is:
+`fetcher_app_client_id`. When that service principal already exists, also pass its object ID. It exists when:
+
+- an earlier deployment for the same Upwind org created it: re-onboarding reuses the same Fetcher app registration, so
+  this applies to a re-run with fresh state, or a tenant that was removed and onboarded again;
+- the tenant was onboarded in SaaS mode before: SaaS consents the same app;
+- an admin consented to the app, or someone ran `az ad sp create`.
+
+Keep `fetcher_app_client_id` as it is, and look up the object ID:
 
 ```sh
 az ad sp show --id <fetcher_app_client_id> --query id -o tsv
@@ -165,7 +171,7 @@ az ad sp show --id <fetcher_app_client_id> --query id -o tsv
 Set the result as `fetcher_app_service_principal_object_id`. When it is set, the module doesn't create or manage the
 service principal: it only assigns roles to it, so `terraform destroy` leaves it in place. `fetcher_app_client_id`
 then only fills the `azure_application_client_id` output. Without the object ID the apply fails, with an error that
-the service principal already exists and must be imported. Don't import it: an imported service principal is deleted
+the service principal already exists and must be imported. **Don't import it.** An imported service principal is deleted
 by `terraform destroy`, and every deployment that relies on it loses access.
 
 ### Upgrading: check for a service principal the module took over
