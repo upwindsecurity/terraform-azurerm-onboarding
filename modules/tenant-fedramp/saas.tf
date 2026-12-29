@@ -222,11 +222,11 @@ resource "time_sleep" "saas_snapshot_target_role_wait" {
 
 # Snapshot SP -> CloudScannerTargetRole at each MG scope.
 resource "azurerm_role_assignment" "saas_snapshot_target_role" {
-  for_each = azurerm_role_definition.saas_snapshot_target_role
+  for_each = local.saas_target_role_scopes
 
-  role_definition_id = each.value.role_definition_resource_id
+  role_definition_id = azurerm_role_definition.saas_snapshot_target_role[each.key].role_definition_resource_id
   principal_id       = local.saas_snapshot_sp_object_id
-  scope              = each.value.scope
+  scope              = azurerm_role_definition.saas_snapshot_target_role[each.key].scope
   depends_on         = [time_sleep.saas_snapshot_target_role_wait[0]]
 }
 
@@ -270,11 +270,11 @@ resource "time_sleep" "saas_dspm_marker_wait" {
 # role from reading as orphaned to cleanup tooling; the Snapshot SP already holds Reader, so
 # this grants zero additional access.
 resource "azurerm_role_assignment" "saas_dspm_marker" {
-  for_each = azurerm_role_definition.saas_dspm_marker
+  for_each = local.saas_dspm_marker_scopes
 
-  role_definition_id = each.value.role_definition_resource_id
+  role_definition_id = azurerm_role_definition.saas_dspm_marker[each.key].role_definition_resource_id
   principal_id       = local.saas_snapshot_sp_object_id
-  scope              = each.value.scope
+  scope              = azurerm_role_definition.saas_dspm_marker[each.key].scope
   depends_on         = [time_sleep.saas_dspm_marker_wait[0]]
 }
 
@@ -313,11 +313,11 @@ resource "time_sleep" "saas_fetcher_custom_role_wait" {
 
 # Fetcher SP -> custom role at each MG scope.
 resource "azurerm_role_assignment" "saas_fetcher_custom_role" {
-  for_each = azurerm_role_definition.saas_fetcher_custom_role
+  for_each = local.saas_fetcher_custom_role_scopes
 
-  role_definition_id = each.value.role_definition_resource_id
+  role_definition_id = azurerm_role_definition.saas_fetcher_custom_role[each.key].role_definition_resource_id
   principal_id       = local.saas_fetcher_sp_object_id
-  scope              = each.value.scope
+  scope              = azurerm_role_definition.saas_fetcher_custom_role[each.key].scope
   depends_on         = [time_sleep.saas_fetcher_custom_role_wait[0]]
 }
 
