@@ -145,6 +145,25 @@ azurerm provider before applying, so Terraform deletes the resource group with e
 included. Azure holds a managed instance subnet for up to about 90 minutes after the last instance in it is removed,
 so the resource group delete may need a retry.
 
+## Role assignments that already exist in Azure
+
+If an earlier run (for example from Cloud Shell) created the role assignments and its state was lost, the apply
+fails with `a resource with the ID "..." already exists`. Bring each one into your state with an `import` block
+next to your module call, then run `terraform apply` as usual:
+
+```hcl
+import {
+  # The address Terraform printed under the error.
+  to = module.upwind_tenant.azurerm_role_assignment.target_role_assignment["/subscriptions/<subscription-id>"]
+  # The ID from the error message.
+  id = "/subscriptions/<subscription-id>/providers/Microsoft.Authorization/roleAssignments/<assignment-id>"
+}
+```
+
+Add one block per assignment named in the error. Once the apply succeeds and the next plan shows no changes, remove
+the blocks. In v1.33.2 and earlier the `terraform import` command fails on this module with
+`Invalid for_each argument`; `import` blocks work in every version.
+
 <!-- BEGIN_TF_DOCS -->
 
 ## Requirements

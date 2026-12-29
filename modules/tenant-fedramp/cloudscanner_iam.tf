@@ -292,10 +292,10 @@ resource "time_sleep" "target_role_definition_wait" {
 
 # Add role assignments for each target scope using the matching role definition
 resource "azurerm_role_assignment" "target_role_assignment" {
-  for_each           = resource.azurerm_role_definition.target_role
-  role_definition_id = each.value.role_definition_resource_id
+  for_each           = local.cloudscanner_enabled ? toset(local.cloudscanner_scopes) : []
+  role_definition_id = azurerm_role_definition.target_role[each.key].role_definition_resource_id
   principal_id       = azurerm_user_assigned_identity.worker_user_assigned_identity[0].principal_id
-  scope              = each.value.scope
+  scope              = azurerm_role_definition.target_role[each.key].scope
   depends_on         = [time_sleep.target_role_definition_wait[0]]
 }
 
